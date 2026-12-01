@@ -51,7 +51,7 @@ Self-contained offline language learning app (no server, no account). Pimsleur-f
 - Word dataset: ${DATA_INFO}
 - **Pimsleur mode (mặc định)**: 12 câu/ngày, nghe tiếng Việt → tự nói 4s → đáp án tiếng Anh, ôn 1/3/7 ngày, mở bài khi đúng ≥80%
 - Drill / Fill-blank / Conjugate (active production), IPA + romanization on cards
-- On-device microphone pronunciation check (Web Speech) — RECORD_AUDIO permission
+- On-device microphone speech check (Android SpeechRecognizer + Web Speech fallback) — RECORD_AUDIO permission; audio is never uploaded
 - Offline PWA (service worker) + IndexedDB spaced-repetition store
 - Signed (keystore 'dict-learn', CN=Dict Learn) + R8-minified
 
