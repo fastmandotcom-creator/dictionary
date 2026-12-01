@@ -45,15 +45,15 @@ EOF
 cat > "$DIST/RELEASE_NOTES.md" <<EOF
 # dict-learn v${VERSION} — Android APK
 
-Self-contained offline language learning app (no server, no account). Pimsleur-first active recall with 4s silence, plus classic cards.
+Self-contained offline language learning app (no server, no account). One simple daily habit, Pimsleur active recall with 4s silence.
 
 ## What's inside this build
 - Word dataset: ${DATA_INFO}
-- **Pimsleur mode (mặc định)**: 12 câu/ngày, nghe tiếng Việt → tự nói 4s → đáp án tiếng Anh, ôn 1/3/7 ngày, mở bài khi đúng ≥80%
-- Drill / Fill-blank / Conjugate (active production), IPA + romanization on cards
+- **Single-mode Pimsleur app**: 12 câu/ngày, nghe tiếng Việt → tự nói 4s → đáp án tiếng Anh → nhắc lại chậm → tự chấm
+- Ôn 1/3/7 ngày, trộn câu cũ vào bài mới; mở bài khi đúng ≥80%; không cần bàn phím trong luồng học
+- Natural bilingual examples (lang/vi.json + lang/en.json); drills.json fallback
 - On-device microphone speech check (Android SpeechRecognizer + Web Speech fallback) — RECORD_AUDIO permission; audio is never uploaded
-- Offline PWA (service worker) + IndexedDB spaced-repetition store
-- Signed (keystore 'dict-learn', CN=Dict Learn) + R8-minified
+- Offline data + IndexedDB progress; signed (keystore 'dict-learn', CN=Dict Learn) + R8-minified
 
 ## Install
 1. Download \`dict-learn-v${VERSION}-android.apk\` (and its \`.sha256\`).
