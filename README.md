@@ -10,6 +10,18 @@ End users download the signed APK from [GitHub Releases](https://github.com/fast
 checks). Everything is offline: 12k-word dataset, drill / fill-blank /
 conjugate modes, IPA + romanization, spaced repetition in IndexedDB.
 
+### Pimsleur-first mode (mặc định)
+
+`mobile/www/pimsleur.js` overlays the legacy UI with a single daily loop:
+**câu tiếng Việt → 4 giây im lặng (không hiện đáp án) → câu tiếng Anh → nhắc lại chậm → tự chấm điểm**.
+12 câu/bài, lấy từ cặp ví dụ song ngữ đã căn chỉnh trong `lang/vi.json` +
+`lang/en.json` (câu tự nhiên, ngắn gọn); `drills.json` chỉ là phương án dự
+phòng. Câu cũ ôn sau 1/3/7 ngày được trộn vào bài mới.
+Bài sau chỉ mở khi đúng ≥80% bài trước. Tiến độ lưu riêng trong IndexedDB
+khoá `dict_pimsleur_v1_vi_en` (không làm nhiễu SRS của thẻ cũ). Nút
+"Giao diện cũ" chuyển về UI 4 tab; app.js vẫn chạy đầy đủ để giữ hợp đồng E2E.
+Chạy test: `node tests/mobile_pimsleur.mjs`.
+
 Rebuild + republish the APK (after data updates):
 
 ```bash

@@ -9,7 +9,7 @@
  * Registered in index.html:
  *   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
  */
-const CACHE = 'dict-learn-v17'; // v17: slower 2nd+ target-language repeats (0.75x) for passive audio learning
+const CACHE = 'dict-learn-v18'; // v18: Pimsleur-first default mode (active recall with 4s silence)
 
 // Core app shell (always cached; revalidated on each navigate)
 const SHELL = [
@@ -20,6 +20,7 @@ const SHELL = [
   'asr-mobile.js',
   'tts.js',
   'audio-player.js',
+  'pimsleur.js',
   'update.js',
   'manifest.json',
   'version.json',

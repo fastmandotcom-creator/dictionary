@@ -45,10 +45,11 @@ EOF
 cat > "$DIST/RELEASE_NOTES.md" <<EOF
 # dict-learn v${VERSION} — Android APK
 
-Self-contained offline English→Vietnamese learning app (no server, no account).
+Self-contained offline language learning app (no server, no account). Pimsleur-first active recall with 4s silence, plus classic cards.
 
 ## What's inside this build
 - Word dataset: ${DATA_INFO}
+- **Pimsleur mode (mặc định)**: 12 câu/ngày, nghe tiếng Việt → tự nói 4s → đáp án tiếng Anh, ôn 1/3/7 ngày, mở bài khi đúng ≥80%
 - Drill / Fill-blank / Conjugate (active production), IPA + romanization on cards
 - On-device microphone pronunciation check (Web Speech) — RECORD_AUDIO permission
 - Offline PWA (service worker) + IndexedDB spaced-repetition store

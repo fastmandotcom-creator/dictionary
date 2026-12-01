@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <title>Học từ · dict-learn</title>
   <!-- PWA offline -->
   <meta name="theme-color" content="#0B1220">
@@ -146,10 +146,8 @@
     .search-empty { padding: 0.85rem; text-align: center; color: var(--sub); font-size: 0.88rem; }
 
     .cefr-pills {
-      display: flex; gap: 0.38rem; overflow-x: auto; padding-bottom: 0.2rem; margin-bottom: 0.4rem;
-      scrollbar-width: none;
+      display: flex; flex-wrap: wrap; gap: 0.38rem; padding-bottom: 0.2rem; margin-bottom: 0.4rem;
     }
-    .cefr-pills::-webkit-scrollbar { display: none; }
     .cefr-pill {
       flex: 0 0 auto; background: var(--card); border: 1px solid var(--line); color: var(--sub);
       border-radius: 99px; padding: 0.35rem 0.75rem; font-size: 0.82rem; font-weight: 700;
@@ -399,15 +397,14 @@
 
     /* ---------- toast / back hint ---------- */
     #toast, #back-hint {
-      position: fixed; left: 50%; bottom: calc(4.8rem + env(safe-area-inset-bottom));
+      position: fixed; left: 50%; top: calc(env(safe-area-inset-top) + 0.6rem);
       transform: translateX(-50%); z-index: 60;
       background: var(--card); border: 1px solid var(--line); color: var(--text);
       padding: 0.7rem 1.1rem; border-radius: 0.8rem; font-size: 0.95rem; max-width: 90%;
       box-shadow: 0 8px 24px rgba(0,0,0,0.35);
     }
-    body.has-audio-mini #toast, body.has-audio-mini #back-hint {
-      bottom: calc(9.2rem + env(safe-area-inset-bottom));
-    }
+    /* keep the focused field reachable when the soft keyboard shrinks the viewport */
+    input, textarea { scroll-margin-bottom: 8rem; }
     #back-hint { background: var(--bad); border-color: var(--bad); color: var(--bad-fg); }
     #toast.ok  { background: var(--good); color: var(--good-fg); border-color: var(--good); }
     #toast.bad { background: var(--bad);  color: var(--bad-fg);  border-color: var(--bad); }
@@ -635,7 +632,6 @@
         box-shadow: 0 10px 28px rgba(0,0,0,0.28);
       }
       .audio-mini { bottom: calc(5.1rem + env(safe-area-inset-bottom)); max-width: 34rem; }
-      body.has-audio-mini #toast, body.has-audio-mini #back-hint { bottom: calc(9.8rem + env(safe-area-inset-bottom)); }
     }
 
     /* Desktop PWA (>= 1024px) */
@@ -645,13 +641,90 @@
       .split-layout { grid-template-columns: 1.2fr 0.8fr; gap: 1.4rem; }
       #study .card, #audio-screen .audio-hero { padding: 1.5rem 1.6rem; min-height: 18rem; }
     }
+
+    /* ---------- Pimsleur-first mode (default) ---------- */
+    body.pimsleur-mode #boot,
+    body.pimsleur-mode #top,
+    body.pimsleur-mode #app,
+    body.pimsleur-mode #bottom-nav,
+    body.pimsleur-mode #toast,
+    body.pimsleur-mode #back-hint,
+    body.pimsleur-mode .audio-mini { display: none !important; }
+    body:not(.pimsleur-mode) #pimsleur-screen { display: none !important; }
+    #pimsleur-screen {
+      position: fixed; inset: 0; z-index: 10000; overflow-y: auto;
+      background: var(--bg); padding: calc(env(safe-area-inset-top) + 0.75rem) 1rem
+        calc(1rem + env(safe-area-inset-bottom));
+      display: flex; flex-direction: column;
+    }
+    .pm-head { max-width: 34rem; width: 100%; margin: 0 auto 1rem; display: flex;
+      justify-content: space-between; align-items: center; gap: 1rem; }
+    .pm-brand { font-weight: 800; font-size: 1.05rem; letter-spacing: -0.01em; }
+    .pm-brand span { color: var(--accent); }
+    .pm-brand small { display: block; font-size: 0.7rem; font-weight: 600;
+      color: var(--sub); letter-spacing: 0.08em; text-transform: uppercase; }
+    .pm-link { background: none; border: 0; padding: 0.35rem; color: var(--sub);
+      font-size: 0.88rem; text-decoration: underline; text-underline-offset: 3px; }
+    .pm-link:disabled { opacity: 0.4; text-decoration: none; }
+    .pm-safety { max-width: 34rem; width: 100%; margin: 0 auto 0.8rem; padding: 0.7rem 0.9rem;
+      border: 1px solid var(--warn); background: var(--warn); border-radius: 0.8rem;
+      color: var(--warn-fg); font-size: 0.86rem; }
+    .pm-safety button { float: right; background: none; border: 0; color: inherit;
+      font-weight: 700; text-decoration: underline; }
+    .pm-body { width: 100%; max-width: 34rem; margin: auto; flex: 1 0 auto;
+      display: flex; flex-direction: column; justify-content: center; }
+    .pm-card { background: var(--card); border: 1px solid var(--line); border-radius: 1.3rem;
+      padding: 2rem 1.4rem; min-height: 22rem; display: flex; flex-direction: column;
+      justify-content: center; text-align: center; box-shadow: 0 18px 50px rgba(0,0,0,0.18); }
+    .pm-card h1 { font-size: 1.55rem; line-height: 1.25; margin: 0.35rem 0 0.6rem; }
+    .pm-kicker { color: var(--accent); font-weight: 800; font-size: 0.78rem;
+      letter-spacing: 0.12em; text-transform: uppercase; }
+    .pm-sub { color: var(--sub); font-size: 0.92rem; margin: 0.35rem 0 1.4rem; }
+    .pm-loading, .pm-error { text-align: center; color: var(--sub); padding: 3rem 1rem; }
+    .pm-progress { height: 0.45rem; border-radius: 1rem; background: var(--line);
+      overflow: hidden; margin: 0.4rem 0 1.4rem; }
+    .pm-progress > div { height: 100%; background: var(--accent); width: 0; transition: width 0.3s; }
+    .pm-primary { width: 100%; min-height: 3.4rem; border-radius: 0.95rem; background: var(--accent);
+      color: #fff; font-weight: 800; font-size: 1.05rem; margin-top: 0.3rem; }
+    .pm-secondary { min-height: 2.9rem; padding: 0.5rem 1rem; border-radius: 0.85rem;
+      background: var(--accent-soft); color: var(--text); border: 1px solid var(--line);
+      font-weight: 700; }
+    .pm-step-top { display: flex; justify-content: space-between; align-items: center;
+      color: var(--sub); font-size: 0.85rem; margin-bottom: 1.2rem; }
+    .pm-cue { font-size: 1.7rem; line-height: 1.35; font-weight: 700; margin: 0.8rem 0 1.4rem; }
+    .pm-silence { display: flex; flex-direction: column; align-items: center; }
+    .pm-dot { width: 1.4rem; height: 1.4rem; border-radius: 50%; background: var(--accent);
+      animation: pm-pulse 1.6s ease-in-out infinite; margin: 0.6rem 0 0.3rem; }
+    @keyframes pm-pulse { 0%,100% { transform: scale(0.8); opacity: 0.55; }
+      50% { transform: scale(1.35); opacity: 1; } }
+    .pm-count { font-size: 3.2rem; font-weight: 800; line-height: 1; color: var(--accent); }
+    .pm-mic-note { min-height: 2.4rem; color: var(--sub); font-size: 0.85rem; margin: 0.6rem 0; }
+    .pm-answer-lbl { color: var(--good-fg); font-weight: 800; font-size: 0.75rem;
+      letter-spacing: 0.14em; text-transform: uppercase; margin-top: 1.3rem;
+      padding-top: 1rem; border-top: 1px solid var(--line); width: 100%; }
+    .pm-answer-text { font-size: 1.65rem; line-height: 1.35; font-weight: 700; margin: 0.75rem 0 1.1rem; }
+    .pm-grade { display: flex; gap: 0.7rem; margin-top: 1.2rem; }
+    .pm-grade-btn { flex: 1; min-height: 3.2rem; border-radius: 0.9rem; color: #fff; font-weight: 800; }
+    .pm-grade-btn.good { background: var(--good); color: var(--good-fg); }
+    .pm-grade-btn.bad { background: var(--bad); color: var(--bad-fg); }
+    .pm-score { font-size: 3.6rem; font-weight: 800; color: var(--accent); line-height: 1; margin: 0.8rem 0 1.4rem; }
+    .pm-score-total { font-size: 1.4rem; color: var(--sub); }
+    .pm-foot { max-width: 34rem; width: 100%; margin: 1rem auto 0; text-align: center;
+      color: var(--sub); font-size: 0.78rem; }
+    #pm-toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(1rem + env(safe-area-inset-bottom));
+      z-index: 10001; background: var(--text); color: var(--bg); padding: 0.6rem 1rem;
+      border-radius: 0.8rem; font-size: 0.88rem; max-width: 90vw; text-align: center; }
+    .pm-floating-back { position: fixed; right: 0.9rem; bottom: calc(6.1rem + env(safe-area-inset-bottom));
+      z-index: 9999; width: 2.9rem; height: 2.9rem; border-radius: 50%;
+      background: var(--accent); color: #fff; font-size: 1.05rem;
+      box-shadow: 0 6px 18px rgba(0,0,0,0.22); }
   </style>
 </head>
-<body>
+<body class="pimsleur-mode">
   <div id="boot">
     <div class="logo">dict<span>·</span>learn</div>
     <div class="spinner"></div>
-    <p class="muted">Đang tải kho từ offline (12.000 từ)…</p>
+    <p class="muted">Đang tải kho từ (12.000 từ, không cần mạng)…</p>
   </div>
 
   <div id="back-hint" class="hidden">Nhấn lần nữa để thoát.</div>
@@ -676,9 +749,9 @@
       <div id="onboard" class="onboard hidden">
         <b>3 bước học mỗi ngày</b>
         <ol>
-          <li><b>Xem & nghe</b> từ mới (app tự đọc phát âm).</li>
-          <li>Đủ tự tin? Chấm điểm: <b>Chưa nhớ / Mờ hồ / Đã nhớ</b> — app tự hẹn lặp lại.</li>
-          <li>Quẹt card: <b>→ phải = Đã nhớ</b>, ← trái = Chưa nhớ, ↓ = Mờ hồ.</li>
+          <li><b>Xem và nghe</b> từ mới (ứng dụng tự đọc phát âm).</li>
+          <li>Chấm điểm: <b>Chưa nhớ / Mơ hồ / Đã nhớ</b> — ứng dụng tự hẹn lặp lại.</li>
+          <li>Quẹt thẻ: <b>→ phải = Đã nhớ</b>, ← trái = Chưa nhớ, ↓ = Mơ hồ.</li>
         </ol>
         <button id="onboardok" class="ghost">Bắt đầu</button>
       </div>
@@ -712,7 +785,7 @@
             </button>
 
             <div class="deck-switcher-wrap">
-              <div class="deck-switcher-lbl">Đổi bộ từ đang nạp</div>
+              <div class="deck-switcher-lbl">Đổi bộ từ</div>
               <div class="session-batch-row">
                 <button id="session-replay" class="ghost batch-btn" type="button">↺ Đặt lại đầu Bộ #1</button>
                 <button id="session-next-batch" class="ghost batch-btn" type="button">⏭ Đổi sang Bộ #2 (50 từ kế)</button>
@@ -748,15 +821,15 @@
           <div class="sec-title">Cấp độ CEFR (<span id="cefr-summary">Tất cả A1–C2</span>)</div>
           <div id="cefr-filter" class="cefr-pills" role="tablist" aria-label="Lọc theo cấp độ CEFR">
             <button class="cefr-pill is-active" type="button" data-level="all">Tất cả</button>
-            <button class="cefr-pill" type="button" data-level="A1">A1 · Cơ bản</button>
-            <button class="cefr-pill" type="button" data-level="A2">A2 · Sơ trung</button>
+            <button class="cefr-pill" type="button" data-level="A1">A1 · Mới bắt đầu</button>
+            <button class="cefr-pill" type="button" data-level="A2">A2 · Cơ bản</button>
             <button class="cefr-pill" type="button" data-level="B1">B1 · Trung cấp</button>
-            <button class="cefr-pill" type="button" data-level="B2">B2 · Trung cao</button>
-            <button class="cefr-pill" type="button" data-level="C1">C1 · Cao cấp</button>
+            <button class="cefr-pill" type="button" data-level="B2">B2 · Khá</button>
+            <button class="cefr-pill" type="button" data-level="C1">C1 · Nâng cao</button>
             <button class="cefr-pill" type="button" data-level="C2">C2 · Thành thạo</button>
           </div>
 
-          <div class="sec-title">Tra từ nhanh (12.000 từ offline)</div>
+          <div class="sec-title">Tra từ nhanh (12.000 từ, không cần mạng)</div>
           <div class="search-box">
             <input id="dict-search" type="search" placeholder="🔎 Gõ từ tiếng Việt hoặc ngoại ngữ…" autocomplete="off" autocorrect="off">
             <button id="dict-clear" class="search-clear hidden" type="button" aria-label="Xóa tìm kiếm">✕</button>
@@ -789,7 +862,7 @@
             </div>
             <div class="setting-row">
               <div>
-                <b>Phát âm (TTS)</b>
+                <b>Phát âm</b>
                 <p class="muted" id="ttstest">Đang kiểm tra…</p>
               </div>
               <button id="ttstestbtn" class="ghost slim2">Kiểm tra</button>
@@ -812,7 +885,7 @@
         <button id="study-replay" class="ghost batch-btn" type="button">↺ Học lại từ 1/50</button>
         <button id="study-next-batch" class="ghost batch-btn" type="button">⏭ Qua Bộ #2 (50 từ)</button>
       </div>
-      <div id="swipehint" class="hint hidden">Quẹt card: → Đã nhớ · ← Chưa nhớ · ↓ Mờ hồ · Chạm thẻ để lật</div>
+      <div id="swipehint" class="hint hidden">Quẹt thẻ: → Đã nhớ · ← Chưa nhớ · ↓ Mơ hồ · Chạm thẻ để lật</div>
 
       <div class="split-layout">
         <div class="split-main">
@@ -832,7 +905,7 @@
 
           <div class="grade-row">
             <button class="hard" id="b1">Chưa nhớ<span class="sub" id="b1-sub">lặp lại sau 1 ngày</span></button>
-            <button class="ok"   id="b2">Mờ hồ<span class="sub" id="b2-sub">lặp lại sau 3 ngày</span></button>
+            <button class="ok"   id="b2">Mơ hồ<span class="sub" id="b2-sub">lặp lại sau 3 ngày</span></button>
             <button class="good" id="b3">Đã nhớ<span class="sub" id="b3-sub">gặp lại sau 7 ngày</span></button>
           </div>
         </div>
@@ -945,13 +1018,13 @@
 
           <div class="grade-row audio-grade-row" id="audio-grade-row">
             <button class="hard" id="audio-grade-hard" type="button">Chưa nhớ<span class="sub" id="audio-b1-sub">lặp lại 1 ngày</span></button>
-            <button class="ok"   id="audio-grade-ok"   type="button">Mờ hồ<span class="sub" id="audio-b2-sub">lặp lại 3 ngày</span></button>
+            <button class="ok"   id="audio-grade-ok"   type="button">Mơ hồ<span class="sub" id="audio-b2-sub">lặp lại 3 ngày</span></button>
             <button class="good" id="audio-grade-good" type="button">Đã nhớ<span class="sub" id="audio-b3-sub">gặp lại 7 ngày</span></button>
           </div>
 
           <div class="audio-actions-row">
             <button id="audio-stop" class="ghost" type="button">⏹ Dừng nền</button>
-            <button id="audio-master" class="ghost" type="button">✓ Bỏ qua từ này</button>
+            <button id="audio-master" class="ghost" type="button">Bỏ qua từ</button>
             <button id="audio-prefetch" class="ghost" type="button">⬇ Tải sẵn</button>
           </div>
         </div>
@@ -961,7 +1034,7 @@
         <div class="setting-row">
           <div>
             <b>Nhịp đọc</b>
-            <p class="muted">Từ đơn hay kèm ví dụ song ngữ</p>
+            <p class="muted">Chỉ từ nghĩa hoặc từ kèm ví dụ</p>
           </div>
           <select id="audio-preset" aria-label="Nhịp đọc">
             <option value="deep">Học sâu (Từ &amp; Ví dụ)</option>
@@ -972,7 +1045,7 @@
         <div class="setting-row">
           <div>
             <b>Tốc độ &amp; lặp</b>
-            <p class="muted">Giữ cao độ tự nhiên</p>
+            <p class="muted">Tốc độ và số lượt đọc</p>
           </div>
           <div class="row-flex">
             <select id="audio-speed" aria-label="Tốc độ">
@@ -983,10 +1056,10 @@
             <select id="audio-repeat" aria-label="Lặp">
               <option value="none">1 lượt</option>
               <option value="one">Lặp 1 từ</option>
-              <option value="all">Lặp DS</option>
+              <option value="all">Lặp tất cả</option>
             </select>
           </div>
-          <p class="muted">Lần đọc tiếng học từ lần 2 sẽ tự động chậm hơn (0.75x) để bạn nghe rõ phát âm</p>
+          <p class="muted">Lần đọc thứ 2 chậm hơn để bạn nghe rõ phát âm.</p>
         </div>
         <details class="audio-adv">
           <summary>Tùy chỉnh nâng cao (Nguồn phát, Thứ tự, Lặp từ, Giọng)</summary>
@@ -1067,11 +1140,85 @@
     <button id="nav-search" type="button" data-nav="search"><span>🔎</span><span>Tra từ</span></button>
   </nav>
 
+  <!-- ================= PIMSLEUR-FIRST (default) ================= -->
+  <section id="pimsleur-screen" aria-label="Học nói theo phương pháp Pimsleur">
+    <div class="pm-head">
+      <div class="pm-brand">dict<span>·</span>learn<small>Nói trước · nghe sau</small></div>
+      <div>
+        <button id="pm-sound" class="pm-link" type="button" aria-label="Bật/tắt âm thanh">🔊</button>
+        <button id="pm-legacy" class="pm-link" type="button">Giao diện cũ</button>
+      </div>
+    </div>
+
+    <div id="pm-safety" class="pm-safety hidden">
+      ⚠️ Không học khi đang lái xe. Bạn cần nghe rõ âm thanh giao thông.
+      <button id="pm-safety-ok" type="button">Đã hiểu</button>
+    </div>
+
+    <div class="pm-body">
+      <div id="pm-loading" class="pm-loading">Đang chuẩn bị 12 câu hôm nay…</div>
+      <div id="pm-error" class="pm-error hidden"></div>
+
+      <div id="pm-home" class="pm-card hidden">
+        <div id="pm-kicker" class="pm-kicker">BÀI 1 · A1</div>
+        <h1 id="pm-title">12 câu hôm nay</h1>
+        <p id="pm-home-sub" class="pm-sub">Nghe tiếng Việt, tự nói, rồi nghe đáp án.</p>
+        <div id="pm-progress-wrap" class="pm-progress hidden"><div id="pm-progress-bar"></div></div>
+        <button id="pm-start" class="pm-primary" type="button">Bắt đầu bài 1 →</button>
+      </div>
+
+      <div id="pm-step" class="pm-card hidden">
+        <div class="pm-step-top">
+          <span id="pm-counter">1 / 12</span>
+          <button id="pm-quit" class="pm-link" type="button">Thoát bài</button>
+        </div>
+        <div id="pm-cue-wrap">
+          <div class="pm-kicker">Nói câu này bằng tiếng Anh</div>
+          <div id="pm-cue" class="pm-cue"></div>
+          <button id="pm-cue-play" class="pm-secondary" type="button">🔊 Nghe lại câu hỏi</button>
+        </div>
+        <div id="pm-silence" class="pm-silence hidden">
+          <div class="pm-dot"></div>
+          <div id="pm-count" class="pm-count">4</div>
+          <p class="pm-sub">Đừng nhìn đáp án. Tự nói câu này trước.</p>
+          <button id="pm-mic" class="pm-secondary" type="button">🎤 Nói thử</button>
+          <input id="pm-mic-input" class="hidden" type="text" autocomplete="off" aria-hidden="true">
+          <div id="pm-mic-note" class="pm-mic-note"></div>
+          <button id="pm-reveal" class="pm-link" type="button" disabled>Xem đáp án</button>
+        </div>
+        <div id="pm-answer" class="pm-answer hidden">
+          <div class="pm-answer-lbl">Đáp án</div>
+          <div id="pm-answer-text" class="pm-answer-text"></div>
+          <button id="pm-slow" class="pm-secondary" type="button">🐢 Nhắc lại chậm</button>
+          <div class="pm-grade">
+            <button id="pm-wrong" class="pm-grade-btn bad" type="button">Chưa nói được</button>
+            <button id="pm-right" class="pm-grade-btn good" type="button">Nói được ✓</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="pm-done" class="pm-card hidden">
+        <div class="pm-kicker">Kết thúc bài</div>
+        <h1 id="pm-done-title">Bạn nói được rồi!</h1>
+        <p id="pm-done-sub" class="pm-sub"></p>
+        <div class="pm-score"><span id="pm-score-num">0</span><span class="pm-score-total">%</span></div>
+        <button id="pm-next" class="pm-primary" type="button">Bài tiếp theo →</button>
+        <button id="pm-again" class="pm-link" type="button">Ôn lại bài này</button>
+        <button id="pm-home-btn" class="pm-link" type="button">Về màn hình chính</button>
+      </div>
+    </div>
+
+    <div class="pm-foot">12 câu mỗi ngày</div>
+  </section>
+
+  <div id="pm-toast" class="hidden" role="status" aria-live="polite"></div>
+
   <script src="cap-bridge.js"></script>
   <script src="srs-store.js"></script>
   <script src="asr-mobile.js"></script>
   <script src="tts.js"></script>
   <script src="audio-player.js"></script>
+  <script src="pimsleur.js"></script>
   <script src="update.js"></script>
   <script src="app.js"></script>
 </body>

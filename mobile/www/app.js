@@ -1124,7 +1124,7 @@
       }
       return loadPracticePairData(id).then(function (d) {
         if (!d.sentence) {
-          note.textContent = "Từ này chưa có câu ví dụ offline — thử một từ khác.";
+          note.textContent = "Từ này chưa có câu ví dụ. Thử từ khác.";
           note.className = "panel-note";
           return;
         }
@@ -1193,7 +1193,7 @@
       if (grantBtn && grantBtn.classList) grantBtn.classList.add("hidden");
       if (settingsBtn && settingsBtn.classList) settingsBtn.classList.toggle("hidden", !isNative);
     } else {
-      msg.textContent = customMsg || "App cần quyền Micro để nghe bạn đọc và kiểm tra phát âm (xử lý miễn phí, không lưu âm thanh).";
+      msg.textContent = customMsg || "Ứng dụng cần quyền micro để nghe bạn đọc và kiểm tra phát âm (xử lý trên máy, không lưu âm thanh).";
       if (grantBtn && grantBtn.classList) grantBtn.classList.remove("hidden");
       if (settingsBtn && settingsBtn.classList) settingsBtn.classList.add("hidden");
     }
@@ -2065,7 +2065,7 @@
     if (kind === "hard" && sessionHardIds.indexOf(cid) === -1) sessionHardIds.push(cid);
     persistSrs();
 
-    var label = kind === "good" ? "Đã nhớ" : kind === "ok" ? "Mờ hồ" : "Chưa nhớ";
+    var label = kind === "good" ? "Đã nhớ" : kind === "ok" ? "Mơ hồ" : "Chưa nhớ";
     toast("✓ " + label + " · hẹn lại sau " + nextRec.interval + " ngày", kind === "hard" ? "" : "ok");
 
     if (isActive) {
@@ -2275,7 +2275,7 @@
         note.textContent = "🔇 Không phát được (" + view.error + ") — kiểm tra giọng nói trong Cài đặt hoặc bật Ưu tiên giọng Offline.";
         note.className = "panel-note bad";
       } else if (!view.nativeBackend && isActive) {
-        note.textContent = "Trình duyệt web có thể tạm dừng khi tắt màn hình. Dùng app Android APK để nghe ngầm ổn định · Hôm nay: " + heardToday + " từ.";
+        note.textContent = "Trình duyệt có thể tạm dừng khi tắt màn hình. Dùng bản APK Android để nghe ngầm ổn định · Hôm nay: " + heardToday + " từ.";
         note.className = "panel-note";
       } else {
         note.textContent = heardToday > 0
@@ -2358,7 +2358,7 @@
       if (ev.done) {
         if (btn) { btn.disabled = false; btn.textContent = "⬇ Tải sẵn"; }
         if (note) {
-          note.textContent = "✅ Đã tải sẵn " + (ev.ok || 0) + "/" + (ev.total || 0) + " từ vào bộ nhớ đệm (nghe offline mượt hơn).";
+          note.textContent = "✅ Đã tải sẵn " + (ev.ok || 0) + "/" + (ev.total || 0) + " từ vào bộ nhớ đệm (nghe không cần mạng mượt hơn).";
           note.className = "panel-note ok";
         }
       } else {
