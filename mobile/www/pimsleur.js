@@ -250,31 +250,11 @@
     toastTimer = setTimeout(function () { show(t, false); }, 2200);
   }
   function isActive() {
-    return !!D.body && D.body.classList.contains("pimsleur-mode");
+    return true;
   }
-  function setActive(on, persist) {
-    if (!D.body) return;
-    D.body.classList.toggle("pimsleur-mode", !!on);
-    var screen = els["pimsleur-screen"];
-    if (screen) screen.style.display = on ? "" : "none";
-    if (persist) {
-      try { window.localStorage.setItem(MODE_KEY, on ? "1" : "0"); } catch (e) {}
-    }
-    if (!on && !$("pm-floating-back")) {
-      var btn = D.createElement("button");
-      btn.id = "pm-floating-back";
-      btn.className = "pm-floating-back";
-      btn.type = "button";
-      btn.textContent = "🎧";
-      btn.title = "Về bài học Pimsleur";
-      if (btn.setAttribute) btn.setAttribute("aria-label", "Về bài học Pimsleur");
-      btn.onclick = function () {
-        if (btn.parentNode) btn.parentNode.removeChild(btn);
-        setActive(true, true);
-        if (!data) boot(); else renderHome();
-      };
-      if (D.body.appendChild) D.body.appendChild(btn);
-    }
+  // Single-mode app: there is no legacy UI to switch to.
+  function setActive() {
+    if (D.body) D.body.classList.add("pimsleur-mode");
   }
 
   function renderHome() {
@@ -480,7 +460,6 @@
       try { window.localStorage.setItem("dict_pimsleur_muted", muted ? "1" : "0"); } catch (e) {}
       syncSound();
     });
-    click("pm-legacy", function () { setActive(false, true); });
     click("pm-safety-ok", function () {
       progress.safetySeen = true;
       writeProgress();
@@ -546,12 +525,10 @@
   }
 
   cacheEls();
-  if (!els["pimsleur-screen"]) return; // legacy harness / old HTML: no-op
-  var saved = null;
-  try { saved = window.localStorage.getItem(MODE_KEY); } catch (e) {}
-  setActive(saved !== "0", false);
+  if (!els["pimsleur-screen"]) return; // older harness without the screen: no-op
+  setActive(true);
   wire();
-  if (isActive()) boot();
+  boot();
   window.Pimsleur = {
     active: isActive,
     setActive: setActive,

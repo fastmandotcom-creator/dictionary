@@ -7,20 +7,20 @@ LLM-native CONCEPT → EXPRESSION warehouse. Compiles down to the extension `lex
 End users download the signed APK from [GitHub Releases](https://github.com/fastmandotcom-creator/dictionary/releases)
 (`dict-learn-v1.0.0-android.apk` + `.sha256`). Install on Android 7.0+
 ("install from unknown sources"; grant Microphone only for pronunciation
-checks). Everything is offline: 12k-word dataset, drill / fill-blank /
-conjugate modes, IPA + romanization, spaced repetition in IndexedDB.
+checks). Everything is offline: 12k-word dataset, natural bilingual examples,
+no account/server. One simple daily habit; no cluttered multi-mode UI.
 
-### Pimsleur-first mode (mặc định)
+### Single-mode Pimsleur app
 
-`mobile/www/pimsleur.js` overlays the legacy UI with a single daily loop:
+`mobile/www/index.html` is a single screen; `mobile/www/pimsleur.js` is the app.
 **câu tiếng Việt → 4 giây im lặng (không hiện đáp án) → câu tiếng Anh → nhắc lại chậm → tự chấm điểm**.
 12 câu/bài, lấy từ cặp ví dụ song ngữ đã căn chỉnh trong `lang/vi.json` +
 `lang/en.json` (câu tự nhiên, ngắn gọn); `drills.json` chỉ là phương án dự
 phòng. Câu cũ ôn sau 1/3/7 ngày được trộn vào bài mới.
 Bài sau chỉ mở khi đúng ≥80% bài trước. Tiến độ lưu riêng trong IndexedDB
-khoá `dict_pimsleur_v1_vi_en` (không làm nhiễu SRS của thẻ cũ). Nút
-"Giao diện cũ" chuyển về UI 4 tab; app.js vẫn chạy đầy đủ để giữ hợp đồng E2E.
-Chạy test: `node tests/mobile_pimsleur.mjs`.
+khoá `dict_pimsleur_v1_vi_en`. Không còn UI legacy / bottom-nav; `app.js`
+không được nạp trong app mới (giữ file để tham khảo/test). Chạy test:
+`node tests/mobile_pimsleur.mjs`.
 
 Rebuild + republish the APK (after data updates):
 

@@ -160,12 +160,10 @@ async function main() {
   assert.strictEqual(p2.unlocked, 1, 'lesson 3 stays locked below 80%');
   console.log('OK  75% -> 80% gate keeps lesson locked');
 
-  // 5) legacy fallback remains reachable
-  els['pm-legacy'].dispatch('click');
-  assert.ok(!doc.body.classList.contains('pimsleur-mode'), 'legacy UI restored');
-  const back = body.children.find((c) => c.id === 'pm-floating-back');
-  assert.ok(back, 'floating return button installed');
-  console.log('OK  legacy switch + return path');
+  // 5) single-mode app: no legacy UI to fall back to
+  assert.ok(body.classList.contains('pimsleur-mode'), 'still in single Pimsleur mode');
+  assert.strictEqual(doc.querySelector('#bottom-nav'), null, 'no legacy bottom nav');
+  console.log('OK  single-mode app, no legacy switch');
 
   console.log('\nALL PIMSLEUR MODE TESTS PASSED');
 }

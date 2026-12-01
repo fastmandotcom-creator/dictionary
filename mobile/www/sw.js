@@ -9,19 +9,16 @@
  * Registered in index.html:
  *   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
  */
-const CACHE = 'dict-learn-v18'; // v18: Pimsleur-first default mode (active recall with 4s silence)
+const CACHE = 'dict-learn-v19'; // v19: single-mode Pimsleur app (no legacy UI)
 
 // Core app shell (always cached; revalidated on each navigate)
 const SHELL = [
   'index.html',
   'cap-bridge.js',
-  'app.js',
   'srs-store.js',
   'asr-mobile.js',
   'tts.js',
-  'audio-player.js',
   'pimsleur.js',
-  'update.js',
   'manifest.json',
   'version.json',
 ];
