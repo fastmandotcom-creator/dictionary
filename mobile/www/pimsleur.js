@@ -26,13 +26,16 @@
   var LESSON_SIZE = 12;       // video: 10-15 useful items per day
   var PASS_RATE = 0.8;        // video: move on only at ~80% correct
   var REVIEW_CAP = 6;        // old items mixed into a new lesson
-  var BASE_LANG = "vi";
+  function baseLang() {
+    var v = prefGet("dict_pimsleur_base", "vi");
+    return /^[a-z]{2,3}$/.test(v) ? v : "vi";
+  }
   function targetLang() {
     var v = prefGet("dict_pimsleur_target", "en");
     return /^[a-z]{2,3}$/.test(v) ? v : "en";
   }
-  // Progress is per language pair; the old "…_vi_en" key still matches for en.
-  function storeKey() { return "dict_pimsleur_v1_" + BASE_LANG + "_" + targetLang(); }
+  // Progress is per language pair; the old "…_vi_en" key still matches.
+  function storeKey() { return "dict_pimsleur_v1_" + baseLang() + "_" + targetLang(); }
 
   var $ = function (id) { return D.getElementById(id) || null; };
   var els = {};
@@ -130,8 +133,8 @@
     var ids = ["pimsleur-screen", "pm-safety", "pm-safety-ok", "pm-sound",
       "pm-loading", "pm-error", "pm-retry", "pm-home", "pm-kicker", "pm-title", "pm-home-sub",
       "pm-progress-wrap", "pm-progress-bar", "pm-today", "pm-streak", "pm-start", "pm-listen",
-      "pm-settings", "pm-settings-open", "pm-settings-close", "pm-target", "pm-speed",
-      "pm-theme", "pm-mic-toggle", "pm-reset",
+      "pm-settings", "pm-settings-open", "pm-settings-close", "pm-base", "pm-target",
+      "pm-speed", "pm-theme", "pm-mic-toggle", "pm-reset",
       "pm-step", "pm-counter", "pm-quit", "pm-stage", "pm-cue-wrap", "pm-cue",
       "pm-cue-play", "pm-silence", "pm-count", "pm-silence-hint", "pm-mic",
       "pm-mic-note", "pm-mic-input", "pm-reveal", "pm-answer", "pm-answer-text",
@@ -199,7 +202,7 @@
     return Promise.all([
       fetchJSON(base + "concepts.json"),
       fetchJSON(base + "langs.json"),
-      fetchJSON(base + "lang/" + BASE_LANG + ".json"),
+      fetchJSON(base + "lang/" + baseLang() + ".json"),
       fetchJSON(base + "lang/" + tl + ".json")
     ]).then(function (parts) {
       var concepts = parts[0] || [];
@@ -362,25 +365,25 @@
       : "Bắt đầu bài " + (n.lessonIndex + 1) + " →";
   }
 
-  function fillTargetSelect() {
-    var sel = els["pm-target"];
+  function fillLangSelect(sel, value) {
     if (!sel || !data) return;
     var langs = data.langs || [];
     if (!sel.options || !sel.options.length) {
       if ("innerHTML" in sel) sel.innerHTML = "";
       for (var i = 0; i < langs.length; i++) {
         var l = langs[i];
-        if (!l || !l.code || l.code === BASE_LANG) continue;
+        if (!l || !l.code) continue;
         var opt = D.createElement("option");
         opt.value = l.code;
         opt.textContent = l.native || l.code;
         sel.appendChild(opt);
       }
     }
-    sel.value = targetLang();
+    sel.value = value;
   }
   function syncSettings() {
-    fillTargetSelect();
+    fillLangSelect(els["pm-base"], baseLang());
+    fillLangSelect(els["pm-target"], targetLang());
     if (els["pm-speed"]) els["pm-speed"].value = String(practiceSpeed());
     if (els["pm-theme"]) els["pm-theme"].value = prefGet("dict_pimsleur_theme", "auto");
     if (els["pm-mic-toggle"]) els["pm-mic-toggle"].checked = micEnabled();
@@ -696,7 +699,7 @@
       word: it.we || it.s, meaning: it.wv || it.h,
       ro: "", ipa: "",
       exTarget: it.s, exBase: it.h,
-      targetLang: targetLang(), baseLang: BASE_LANG, drills: []
+      targetLang: targetLang(), baseLang: baseLang(), drills: []
     };
   }
   function readingSpeed() {
@@ -707,17 +710,21 @@
     var v = els["pm-listen-sleep"] ? parseInt(els["pm-listen-sleep"].value, 10) : 0;
     return isFinite(v) && v > 0 ? v : 0;
   }
-  var ROLE_LABEL = {
-    meaning: "Nghĩa · tiếng Việt",
-    word: "Từ",
-    repeat: "Nhắc lại",
-    ex_base: "Ví dụ · tiếng Việt",
-    ex_target: "Ví dụ",
-    drill_base: "Mẫu · tiếng Việt",
-    drill_target: "Mẫu · tiếng Anh"
-  };
+  function roleLabel(role) {
+    var b = langNative(baseLang());
+    switch (role) {
+      case "meaning": return "Nghĩa · " + b;
+      case "word": return "Từ";
+      case "repeat": return "Nhắc lại";
+      case "ex_base": return "Ví dụ · " + b;
+      case "ex_target": return "Ví dụ";
+      case "drill_base": return "Mẫu · " + b;
+      case "drill_target": return "Mẫu";
+      default: return "Đang nghe";
+    }
+  }
   function showListenLine(role, line) {
-    text(els["pm-listen-role"], ROLE_LABEL[role] || "Đang nghe");
+    text(els["pm-listen-role"], roleLabel(role));
     text(els["pm-listen-line"], line || "");
   }
   function renderListen() {
@@ -839,7 +846,7 @@
     var token = ++listening.token;
     var speed = listening.speed;
     var steps = [
-      { t: it.wv || it.h, l: BASE_LANG, sp: null, gap: 900, role: "meaning", note: "Nghe nghĩa tiếng Việt…" },
+      { t: it.wv || it.h, l: baseLang(), sp: null, gap: 900, role: "meaning", note: "Nghe nghĩa…" },
       { t: it.we || it.s, l: targetLang(), sp: speed, gap: 600, role: "word", note: "Nghe ngoại ngữ…" },
       { t: it.we || it.s, l: targetLang(), sp: Math.max(0.65, speed * 0.75), gap: 1000, role: "repeat", note: "Nhắc lại chậm…" },
       { t: it.s, l: targetLang(), sp: speed, gap: 1400, role: "ex_target", note: "Nghe câu ví dụ…" }
@@ -913,15 +920,30 @@
     bindPref("pm-speed", "speed");
     bindPref("pm-theme", "theme");
     bindPref("pm-mic-toggle", "mic", "change");
+    function changeLang(which) {
+      var b = baseLang(), t = targetLang();
+      var code = els[which === "base" ? "pm-base" : "pm-target"].value;
+      if (!code) return;
+      if (which === "base") {
+        if (code === t) t = b; // swap instead of allowing base === target
+        b = code;
+      } else {
+        if (code === b) b = t;
+        t = code;
+      }
+      prefSet("dict_pimsleur_base", b);
+      prefSet("dict_pimsleur_target", t);
+      listenStop();
+      data = null;
+      session = null;
+      progress = null;
+      boot();
+    }
+    if (els["pm-base"] && els["pm-base"].addEventListener) {
+      els["pm-base"].addEventListener("change", function () { changeLang("base"); });
+    }
     if (els["pm-target"] && els["pm-target"].addEventListener) {
-      els["pm-target"].addEventListener("change", function () {
-        prefSet("dict_pimsleur_target", els["pm-target"].value);
-        listenStop();
-        data = null;
-        session = null;
-        progress = null;
-        boot();
-      });
+      els["pm-target"].addEventListener("change", function () { changeLang("target"); });
     }
     click("pm-skip", skipItem);
     click("pm-right", function () { grade("good"); });

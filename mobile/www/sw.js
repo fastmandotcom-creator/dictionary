@@ -9,7 +9,7 @@
  * Registered in index.html:
  *   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
  */
-const CACHE = 'dict-learn-v26'; // v26: target language selector (35 languages)
+const CACHE = 'dict-learn-v27'; // v27: base + target language selectors
 
 // Core app shell (always cached; revalidated on each navigate)
 const SHELL = [

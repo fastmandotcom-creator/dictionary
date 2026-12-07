@@ -14,14 +14,15 @@ no account/server. One simple daily habit; no cluttered multi-mode UI.
 
 `mobile/www/index.html` is a single screen; `mobile/www/pimsleur.js` is the app.
 Mỗi mục có **2 tầng: từ → câu**.
-**từ tiếng Việt → 3 giây im lặng → từ tiếng Anh → câu tiếng Việt → 4 giây im lặng → câu tiếng Anh → nhắc lại chậm → tự chấm điểm**.
-12 mục/bài, lấy từ cặp từ + ví dụ song ngữ đã căn chỉnh trong `lang/vi.json` +
-`lang/en.json` (câu tự nhiên, ngắn gọn). Ứng dụng không tải `drills.json`
+**từ ngôn ngữ gốc → 3 giây im lặng → từ ngôn ngữ học → câu gốc → 4 giây im lặng → câu học → nhắc lại chậm → tự chấm điểm**.
+12 mục/bài, lấy từ cặp từ + ví dụ song ngữ đã căn chỉnh trong `lang/<base>.json` +
+`lang/<target>.json` (câu tự nhiên, ngắn gọn). Ứng dụng không tải `drills.json`
 (22 MB) khi khởi động; file vẫn giữ cho pipeline/legacy test. Câu cũ ôn sau 1/3/7 ngày được trộn vào bài mới. Nút **🎧 Nghe bài này**
 phát lại cùng bộ bài ở chế độ thụ động (Android chạy nền qua `AudioLearningService`).
-Bài sau chỉ mở khi đúng ≥80% bài trước. Ngôn ngữ đích chọn trong Cài đặt
-(35 ngôn ngữ có trong data; gốc luôn tiếng Việt). Tiến độ lưu riêng theo cặp
-ngôn ngữ trong IndexedDB, khoá `dict_pimsleur_v1_vi_<target>`. Không còn UI legacy / bottom-nav; `app.js`
+Bài sau chỉ mở khi đúng ≥80% bài trước. Cả **ngôn ngữ gốc và ngôn ngữ học**
+đều chọn được trong Cài đặt (35 ngôn ngữ có trong data; mặc định vi → en).
+Tiến độ lưu riêng theo cặp ngôn ngữ trong IndexedDB, khoá
+`dict_pimsleur_v1_<base>_<target>`. Không còn UI legacy / bottom-nav; `app.js`
 không được nạp trong app mới (giữ file để tham khảo/test). Chạy test:
 `node tests/mobile_pimsleur.mjs`.
 

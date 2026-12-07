@@ -45,7 +45,7 @@ const IDS = [
   'pimsleur-screen', 'pm-safety', 'pm-safety-ok', 'pm-sound',
   'pm-loading', 'pm-error', 'pm-home', 'pm-kicker', 'pm-title', 'pm-home-sub',
   'pm-progress-wrap', 'pm-progress-bar', 'pm-today', 'pm-streak', 'pm-start', 'pm-listen',
-  'pm-settings', 'pm-settings-open', 'pm-settings-close', 'pm-target', 'pm-speed', 'pm-theme',
+  'pm-settings', 'pm-settings-open', 'pm-settings-close', 'pm-base', 'pm-target', 'pm-speed', 'pm-theme',
   'pm-mic-toggle', 'pm-reset', 'pm-retry',
   'pm-step', 'pm-counter', 'pm-quit', 'pm-stage', 'pm-cue-wrap', 'pm-cue', 'pm-cue-play',
   'pm-silence', 'pm-count', 'pm-silence-hint', 'pm-mic',
@@ -110,6 +110,10 @@ async function main() {
   const { win, els, body, doc } = buildSandbox();
   assert.ok(win.Pimsleur, 'Pimsleur module loaded');
   await wait(80);
+  async function untilHome() {
+    for (let i = 0; i < 150 && els['pm-home'].classList.contains('hidden'); i++) await wait(20);
+    assert.ok(!els['pm-home'].classList.contains('hidden'), 'home visible after boot');
+  }
 
   // 1) boot: 12 curated sentences, first lesson, safety notice
   assert.ok(!els['pm-home'].classList.contains('hidden'), 'home card visible after boot');
@@ -227,8 +231,7 @@ async function main() {
   // 9) switch the target language: Vietnamese stays the cue, the answer changes
   els['pm-target'].value = 'ja';
   els['pm-target'].dispatch('change');
-  await wait(200);
-  assert.ok(!els['pm-home'].classList.contains('hidden'), 'home after language switch');
+  await untilHome();
   els['pm-start'].dispatch('click');
   await wait(20);
   const ja = JSON.parse(fs.readFileSync(path.join(WWW, 'data/lang/ja.json'), 'utf8'));
@@ -237,6 +240,18 @@ async function main() {
   els['pm-reveal'].dispatch('click');
   assert.strictEqual(els['pm-answer-text'].textContent, ja.w[concept], 'answer is Japanese');
   console.log('OK  target language switch (vi -> ja)');
+
+  // 10) the base language is selectable too
+  els['pm-base'].value = 'en';
+  els['pm-base'].dispatch('change');
+  await untilHome();
+  els['pm-start'].dispatch('click');
+  await wait(20);
+  assert.strictEqual(els['pm-cue'].textContent, en.w[concept], 'cue follows the base language');
+  assert.ok(els['pm-stage'].textContent.includes('日本語'), 'target still Japanese');
+  els['pm-reveal'].dispatch('click');
+  assert.strictEqual(els['pm-answer-text'].textContent, ja.w[concept], 'answer still Japanese');
+  console.log('OK  base language switch (vi -> en)');
 
   console.log('\nALL PIMSLEUR MODE TESTS PASSED');
 }
