@@ -13,10 +13,12 @@ no account/server. One simple daily habit; no cluttered multi-mode UI.
 ### Single-mode Pimsleur app
 
 `mobile/www/index.html` is a single screen; `mobile/www/pimsleur.js` is the app.
-**câu tiếng Việt → 4 giây im lặng (không hiện đáp án) → câu tiếng Anh → nhắc lại chậm → tự chấm điểm**.
-12 câu/bài, lấy từ cặp ví dụ song ngữ đã căn chỉnh trong `lang/vi.json` +
+Mỗi mục có **2 tầng: từ → câu**.
+**từ tiếng Việt → 3 giây im lặng → từ tiếng Anh → câu tiếng Việt → 4 giây im lặng → câu tiếng Anh → nhắc lại chậm → tự chấm điểm**.
+12 mục/bài, lấy từ cặp từ + ví dụ song ngữ đã căn chỉnh trong `lang/vi.json` +
 `lang/en.json` (câu tự nhiên, ngắn gọn); `drills.json` chỉ là phương án dự
-phòng. Câu cũ ôn sau 1/3/7 ngày được trộn vào bài mới.
+phòng. Câu cũ ôn sau 1/3/7 ngày được trộn vào bài mới. Nút **🎧 Nghe bài này**
+phát lại cùng bộ bài ở chế độ thụ động (Android chạy nền qua `AudioLearningService`).
 Bài sau chỉ mở khi đúng ≥80% bài trước. Tiến độ lưu riêng trong IndexedDB
 khoá `dict_pimsleur_v1_vi_en`. Không còn UI legacy / bottom-nav; `app.js`
 không được nạp trong app mới (giữ file để tham khảo/test). Chạy test:

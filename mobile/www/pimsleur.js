@@ -1,19 +1,18 @@
-/* dict-learn — Pimsleur-first learning mode.
+/* dict-learn — Pimsleur-first learning app.
  *
- * One screen, one sentence, one loop:
- *   cue (base language) -> 3-5s SILENCE (no answer on screen) -> answer (target)
- *   -> optional slow shadow repeat -> self-grade -> next.
+ * One screen, one item, one loop. Each item has two stages:
+ *   1. WORD: cue (base) -> SILENCE -> target word -> slow shadow repeat
+ *   2. SENTENCE: cue -> SILENCE -> target sentence -> slow repeat -> self-grade
  *
  * Design notes:
  *  - Active recall, not recognition: the answer is never visible during the
- *    pause, and the learner must produce the sentence before seeing it.
- *  - Content is curated from the existing drills.json (rows with a non-empty
- *    Vietnamese hint), so there is no new paid LLM call and no new data file.
- *  - Progression follows the 80% rule: a lesson unlocks the next one only
- *    after >=80% of its sentences were said correctly. Missed sentences are
- *    recycled into later sessions with a simple 1 / 3 / 7-day gap.
- *  - The legacy app.js UI is left intact (DOM ids + E2E harness contract).
- *    This module only overlays it; "Giao diện cũ" switches back.
+ *    pause, and the learner must produce it before seeing it.
+ *  - Content comes from the aligned bilingual examples already bundled
+ *    (lang/vi.json + lang/en.json); drills.json is only a fallback.
+ *  - Progression follows the 80% rule on the day's 12 new items; missed items
+ *    are recycled with a simple 1 / 3 / 7-day gap.
+ *  - Passive listening reuses the same deck (native background audio on
+ *    Android via TTS.audio, sequential TTS on the web).
  */
 (function () {
   "use strict";
@@ -22,12 +21,12 @@
   if (!D || !D.getElementById) return;
 
   var SILENCE_MS = 4000;      // video: 3-5 seconds of enforced retrieval
+  var WORD_SILENCE_MS = 3000; // words are shorter: a 3s pause is enough
   var EARLY_REVEAL_MS = 2000; // accessibility: never block longer than this
-  var LESSON_SIZE = 12;       // video: 10-15 useful sentences per day
+  var LESSON_SIZE = 12;       // video: 10-15 useful items per day
   var PASS_RATE = 0.8;        // video: move on only at ~80% correct
-  var REVIEW_CAP = 6;         // old sentences mixed into a new lesson
+  var REVIEW_CAP = 6;        // old items mixed into a new lesson
   var STORE_KEY = "dict_pimsleur_v1_vi_en";
-  var MODE_KEY = "dict_pimsleur_enabled";
 
   var $ = function (id) { return D.getElementById(id) || null; };
   var els = {};
@@ -39,6 +38,7 @@
   var micMatched = false;
   var lastBack = 0;
   var toastTimer = null;
+  var listening = { playing: false, index: 0, token: 0, nativeStarted: false, speed: 1 };
 
   function pad(n) { return String(n).padStart(2, "0"); }
   function todayISO() {
@@ -77,13 +77,18 @@
   function width(el, pct) { if (el) el.style.width = Math.max(0, Math.min(100, pct)) + "%"; }
 
   function cacheEls() {
-    var ids = ["pimsleur-screen", "pm-safety", "pm-safety-ok", "pm-sound", "pm-legacy",
+    var ids = ["pimsleur-screen", "pm-safety", "pm-safety-ok", "pm-sound",
       "pm-loading", "pm-error", "pm-home", "pm-kicker", "pm-title", "pm-home-sub",
-      "pm-progress-wrap", "pm-progress-bar", "pm-start", "pm-step", "pm-counter", "pm-quit",
-      "pm-cue-wrap", "pm-cue", "pm-cue-play", "pm-silence", "pm-count", "pm-mic",
+      "pm-progress-wrap", "pm-progress-bar", "pm-start", "pm-listen",
+      "pm-step", "pm-counter", "pm-quit", "pm-stage", "pm-cue-wrap", "pm-cue",
+      "pm-cue-play", "pm-silence", "pm-count", "pm-silence-hint", "pm-mic",
       "pm-mic-note", "pm-mic-input", "pm-reveal", "pm-answer", "pm-answer-text",
-      "pm-slow", "pm-right", "pm-wrong", "pm-done", "pm-done-title", "pm-done-sub",
-      "pm-score-num", "pm-next", "pm-again", "pm-home-btn", "pm-toast"];
+      "pm-slow", "pm-continue", "pm-grade", "pm-right", "pm-wrong",
+      "pm-done", "pm-done-title", "pm-done-sub",
+      "pm-score-num", "pm-next", "pm-again", "pm-home-btn",
+      "pm-listen-screen", "pm-listen-counter", "pm-listen-close", "pm-listen-word",
+      "pm-listen-meaning", "pm-listen-status", "pm-listen-prev", "pm-listen-toggle",
+      "pm-listen-next", "pm-listen-speed", "pm-toast"];
     for (var i = 0; i < ids.length; i++) els[ids[i]] = $(ids[i]);
   }
 
@@ -164,7 +169,12 @@
           cue = String(pick.h).trim();
           answer = String(pick.s).trim();
         }
-        pool.push({ id: id, s: answer, h: cue, rank: rank, level: levelOf(rank) });
+        pool.push({
+          id: id, s: answer, h: cue,
+          wv: String((vi.w && vi.w[id]) || "").trim(),
+          we: String((en.w && en.w[id]) || "").trim(),
+          rank: rank, level: levelOf(rank)
+        });
       }
       if (!pool.length) throw new Error("Không có câu song ngữ trong kho dữ liệu");
       data = { concepts: concepts, pool: pool };
@@ -210,6 +220,7 @@
       lessonIndex: lessonIndex,
       queue: queue,
       pos: 0,
+      stage: 0, // 0 = word, 1 = sentence
       lessonIds: fresh.map(function (x) { return x.id; }),
       results: {},
       phase: "home"
@@ -218,6 +229,15 @@
   }
   function current() {
     return session && session.queue && session.queue[session.pos] ? session.queue[session.pos] : null;
+  }
+  function hasWordStage(q) {
+    return !!(q && q.item && q.item.wv && q.item.we);
+  }
+  function stageCue(q) {
+    return session.stage === 0 ? q.item.wv : q.item.h;
+  }
+  function stageAnswer(q) {
+    return session.stage === 0 ? q.item.we : q.item.s;
   }
 
   // ------------------------------------------------------------------- TTS
@@ -264,6 +284,7 @@
     show(els["pm-error"], false);
     show(els["pm-step"], false);
     show(els["pm-done"], false);
+    show(els["pm-listen-screen"], false);
     show(els["pm-home"], true);
     if (!data) return;
     var n = buildSession(null);
@@ -274,7 +295,7 @@
       total = Math.max(total, progress.lessons[k].acc || 0);
     });
     text(els["pm-kicker"], "BÀI " + (n.lessonIndex + 1) + " · " + level);
-    text(els["pm-title"], "12 câu hôm nay");
+    text(els["pm-title"], "12 từ và câu hôm nay");
     var reviewCount = n.queue.filter(function (q) { return q.review; }).length;
     text(els["pm-home-sub"], "Nghe tiếng Việt, tự nói, rồi nghe đáp án."
       + (reviewCount ? " Kèm " + reviewCount + " câu cũ cần ôn." : ""));
@@ -286,6 +307,7 @@
   function startSession() {
     if (!data) return;
     clearTimers();
+    session.stage = 0;
     session.phase = "cue";
     show(els["pm-home"], false);
     show(els["pm-done"], false);
@@ -298,24 +320,33 @@
     clearTimers();
     micActive = false;
     micMatched = false;
+    if (session.stage === 0 && !hasWordStage(q)) session.stage = 1;
+    var isWord = session.stage === 0;
     session.phase = "cue";
     text(els["pm-counter"], (session.pos + 1) + " / " + session.queue.length + (q.review ? " · ôn lại" : ""));
-    text(els["pm-cue"], q.item.h);
-    text(els["pm-answer-text"], q.item.s);
+    text(els["pm-stage"], isWord ? "Nói từ này bằng tiếng Anh" : "Nói câu này bằng tiếng Anh");
+    text(els["pm-cue"], stageCue(q));
+    text(els["pm-answer-text"], stageAnswer(q));
+    text(els["pm-silence-hint"], isWord
+      ? "Đừng nhìn đáp án. Tự nói từ này trước."
+      : "Đừng nhìn đáp án. Tự nói câu này trước.");
     text(els["pm-mic-note"], "");
     if (els["pm-mic"]) els["pm-mic"].textContent = "🎤 Nói thử";
     show(els["pm-cue-wrap"], true);
     show(els["pm-silence"], false);
     show(els["pm-answer"], false);
+    show(els["pm-continue"], false);
+    show(els["pm-grade"], true);
     if (window.TTS && window.TTS.cancel) { try { window.TTS.cancel(); } catch (e) {} }
-    speakThen(q.item.h, "vi", null, enterSilence, 2400);
+    speakThen(stageCue(q), "vi", null, enterSilence, 2400);
   }
   function enterSilence() {
     if (!session || !isActive()) return;
     session.phase = "silence";
     show(els["pm-silence"], true);
     if (els["pm-reveal"]) els["pm-reveal"].disabled = true;
-    var left = Math.ceil(SILENCE_MS / 1000);
+    var ms = session.stage === 0 ? WORD_SILENCE_MS : SILENCE_MS;
+    var left = Math.ceil(ms / 1000);
     text(els["pm-count"], left);
     var tick = setInterval(function () {
       left--;
@@ -329,7 +360,7 @@
     later(function () {
       try { clearInterval(tick); } catch (e) {}
       if (session && session.phase === "silence") reveal();
-    }, SILENCE_MS);
+    }, ms);
   }
   function reveal() {
     if (!session || session.phase !== "silence") return;
@@ -343,11 +374,19 @@
     show(els["pm-answer"], true);
     var q = current();
     if (!q) return;
-    speak(q.item.s, "en", null);
+    speak(stageAnswer(q), "en", null);
+    var isWord = session.stage === 0;
+    show(els["pm-grade"], !isWord);
+    show(els["pm-continue"], isWord);
     if (micMatched) toast("🎤 Nghe đúng — bạn nói ổn!");
   }
+  function continueStage() {
+    if (!session || session.phase !== "answer" || session.stage !== 0) return;
+    session.stage = 1;
+    renderStep();
+  }
   function grade(ok) {
-    if (!session || session.phase !== "answer") return;
+    if (!session || session.phase !== "answer" || session.stage !== 1) return;
     var q = current();
     if (!q) return;
     var id = q.item.id;
@@ -365,6 +404,7 @@
     };
     writeProgress();
     session.pos++;
+    session.stage = 0;
     if (session.pos >= session.queue.length) finish();
     else renderStep();
   }
@@ -388,7 +428,7 @@
     writeProgress();
     text(els["pm-score-num"], Math.round(acc * 100));
     text(els["pm-done-title"], passed ? "Nói tốt rồi!" : "Ôn thêm một vòng nữa");
-    text(els["pm-done-sub"], "Đúng " + correct + "/" + total + " câu. "
+    text(els["pm-done-sub"], "Đúng " + correct + "/" + total + " mục. "
       + (passed ? "Đã mở bài tiếp theo." : "Đúng 80% mới sang bài mới. Ôn lại nhé."));
     if (els["pm-next"]) els["pm-next"].textContent = passed ? "Bài tiếp theo →" : "Ôn bài này →";
     if (els["pm-next"]) els["pm-next"].onclick = passed ? function () {
@@ -402,7 +442,7 @@
   function micCompare(transcript) {
     var q = current();
     if (!q) return;
-    var want = normalize(q.item.s).split(" ").filter(Boolean);
+    var want = normalize(stageAnswer(q)).split(" ").filter(Boolean);
     var got = normalize(transcript).split(" ").filter(Boolean);
     if (!want.length || !got.length) return;
     var hit = 0;
@@ -429,7 +469,9 @@
     var input = els["pm-mic-input"] || D.createElement("input");
     micActive = true;
     if (els["pm-mic"]) els["pm-mic"].textContent = "⏹ Dừng ghi âm";
-    text(els["pm-mic-note"], "Đang nghe… nói câu tiếng Anh ngay.");
+    text(els["pm-mic-note"], session && session.stage === 0
+      ? "Đang nghe… nói từ tiếng Anh ngay."
+      : "Đang nghe… nói câu tiếng Anh ngay.");
     try {
       window.MicAsr.start(input, "en", function (ev) {
         if (!ev) return;
@@ -447,6 +489,152 @@
       micActive = false;
       text(els["pm-mic-note"], "Không mở được mic — tự nói nhé.");
     }
+  }
+
+  // -------------------------------------------------------------- listening
+  function listenList() { return session && session.queue ? session.queue : []; }
+  function nativeAudioAvailable() {
+    return !!(window.TTS && window.TTS.audio && window.TTS.audio.available && window.TTS.audio.available());
+  }
+  function trackOf(entry) {
+    var it = entry.item;
+    return {
+      id: it.id, level: it.level,
+      word: it.we || it.s, meaning: it.wv || it.h,
+      ro: "", ipa: "",
+      exTarget: it.s, exBase: it.h,
+      targetLang: "en", baseLang: "vi", drills: []
+    };
+  }
+  function readingSpeed() {
+    var v = els["pm-listen-speed"] ? parseFloat(els["pm-listen-speed"].value) : 1;
+    listening.speed = isFinite(v) && v > 0 ? v : 1;
+  }
+  function renderListen() {
+    var list = listenList();
+    if (!list.length) return;
+    var idx = listening.index % list.length;
+    var it = list[idx].item;
+    text(els["pm-listen-counter"], (idx + 1) + " / " + list.length);
+    text(els["pm-listen-word"], it.we || it.s);
+    text(els["pm-listen-meaning"], it.wv || it.h);
+    if (els["pm-listen-toggle"]) els["pm-listen-toggle"].textContent = listening.playing ? "⏸ Tạm dừng" : "▶ Phát";
+  }
+  function openListen() {
+    if (!data) return;
+    if (!session) buildSession(null);
+    clearTimers();
+    show(els["pm-home"], false);
+    show(els["pm-step"], false);
+    show(els["pm-done"], false);
+    show(els["pm-listen-screen"], true);
+    listening.index = 0;
+    readingSpeed();
+    renderListen();
+    listenPlay();
+  }
+  function listenPlay() {
+    var list = listenList();
+    if (!list.length) return;
+    listening.playing = true;
+    renderListen();
+    if (nativeAudioAvailable()) {
+      if (listening.nativeStarted) {
+        try { window.TTS.audio.resume(); } catch (e) {}
+        return;
+      }
+      listening.nativeStarted = true;
+      window.TTS.audio.ensureNotificationPermission().then(function () {
+        return window.TTS.audio.startQueue({
+          tracks: list.map(trackOf),
+          startIndex: listening.index,
+          config: {
+            preset: "deep", order: "base_first", targetRepeat: 2,
+            speed: listening.speed, repeatMode: "all", includeDrills: false,
+            preferOffline: false
+          },
+          sleepMinutes: 0
+        });
+      }).catch(function () {
+        listening.nativeStarted = false;
+        webListenStep();
+      });
+      return;
+    }
+    webListenStep();
+  }
+  function listenPause() {
+    listening.playing = false;
+    listening.token++;
+    if (listening.nativeStarted && nativeAudioAvailable()) {
+      try { window.TTS.audio.pause(); } catch (e) {}
+    }
+    if (window.TTS && window.TTS.cancel) { try { window.TTS.cancel(); } catch (e) {} }
+    renderListen();
+  }
+  function listenStop() {
+    listenPause();
+    if (listening.nativeStarted && nativeAudioAvailable()) {
+      try { window.TTS.audio.stop(); } catch (e) {}
+    }
+    listening.nativeStarted = false;
+    listening.index = 0;
+    text(els["pm-listen-status"], "");
+  }
+  function listenToggle() {
+    if (listening.playing) listenPause(); else listenPlay();
+  }
+  function listenJump(delta) {
+    var list = listenList();
+    if (!list.length) return;
+    listening.index = (listening.index + delta + list.length) % list.length;
+    listening.token++;
+    renderListen();
+    if (listening.nativeStarted && nativeAudioAvailable()) {
+      try { window.TTS.audio.seek(listening.index); } catch (e) {}
+      return;
+    }
+    if (listening.playing) {
+      if (window.TTS && window.TTS.cancel) { try { window.TTS.cancel(); } catch (e) {} }
+      webListenStep();
+    }
+  }
+  function speakAwait(t, lang, speed) {
+    if (!t || !window.TTS || !window.TTS.speak) return Promise.resolve(false);
+    var opts = { awaitEnd: true };
+    if (speed) opts.speed = speed;
+    return window.TTS.speak(t, lang, opts).then(function (r) { return !!(r && r.ok); },
+      function () { return false; });
+  }
+  function webListenStep() {
+    if (!listening.playing) return;
+    var list = listenList();
+    if (!list.length) return;
+    var idx = listening.index % list.length;
+    var it = list[idx].item;
+    renderListen();
+    var token = ++listening.token;
+    var speed = listening.speed;
+    var steps = [
+      { t: it.wv || it.h, l: "vi", sp: null, gap: 900, note: "Nghe nghĩa tiếng Việt…" },
+      { t: it.we || it.s, l: "en", sp: speed, gap: 600, note: "Nghe tiếng Anh…" },
+      { t: it.we || it.s, l: "en", sp: Math.max(0.65, speed * 0.75), gap: 1000, note: "Nhắc lại chậm…" },
+      { t: it.s, l: "en", sp: speed, gap: 1400, note: "Nghe câu ví dụ…" }
+    ];
+    (function run(i) {
+      if (!listening.playing || token !== listening.token) return;
+      if (i >= steps.length) {
+        listening.index = (idx + 1) % list.length;
+        webListenStep();
+        return;
+      }
+      var st = steps[i];
+      text(els["pm-listen-status"], st.note);
+      speakAwait(st.t, st.l, st.sp).then(function () {
+        if (!listening.playing || token !== listening.token) return;
+        later(function () { run(i + 1); }, st.gap);
+      });
+    })(0);
   }
 
   // ------------------------------------------------------------------ wire
@@ -469,16 +657,51 @@
     click("pm-quit", function () { clearTimers(); renderHome(); });
     click("pm-cue-play", function () {
       var q = current();
-      if (q) speak(q.item.h, "vi", null);
+      if (q) speak(stageCue(q), "vi", null);
     });
     click("pm-mic", toggleMic);
     click("pm-reveal", reveal);
+    click("pm-continue", continueStage);
     click("pm-slow", function () {
       var q = current();
-      if (q) speak(q.item.s, "en", 0.75);
+      if (q) speak(stageAnswer(q), "en", 0.75);
     });
     click("pm-right", function () { grade(true); });
     click("pm-wrong", function () { grade(false); });
+    click("pm-listen", openListen);
+    click("pm-listen-close", function () {
+      listenStop();
+      show(els["pm-listen-screen"], false);
+      renderHome();
+    });
+    click("pm-listen-toggle", listenToggle);
+    click("pm-listen-prev", function () { listenJump(-1); });
+    click("pm-listen-next", function () { listenJump(1); });
+    if (els["pm-listen-speed"] && els["pm-listen-speed"].addEventListener) {
+      els["pm-listen-speed"].addEventListener("change", function () {
+        readingSpeed();
+        if (listening.nativeStarted && nativeAudioAvailable() && window.TTS.audio.updateConfig) {
+          try { window.TTS.audio.updateConfig({ speed: listening.speed }); } catch (e) {}
+        }
+      });
+    }
+    if (window.TTS && window.TTS.audio && window.TTS.audio.onState) {
+      try {
+        window.TTS.audio.onState(function (st) {
+          if (!st || !els["pm-listen-screen"] || els["pm-listen-screen"].classList.contains("hidden")) return;
+          if (typeof st.index === "number" && st.index >= 0) listening.index = st.index;
+          if (st.word) text(els["pm-listen-word"], st.word);
+          if (st.meaning) text(els["pm-listen-meaning"], st.meaning);
+          if (st.total) text(els["pm-listen-counter"], ((st.index || 0) + 1) + " / " + st.total);
+          if (st.status) {
+            listening.playing = st.status === "playing" || st.status === "loading";
+            if (els["pm-listen-toggle"]) {
+              els["pm-listen-toggle"].textContent = listening.playing ? "⏸ Tạm dừng" : "▶ Phát";
+            }
+          }
+        });
+      } catch (e) {}
+    }
     click("pm-again", function () { buildSession(session.lessonIndex); startSession(); });
     click("pm-home-btn", renderHome);
 
@@ -489,6 +712,12 @@
         if (e && e.stopImmediatePropagation) e.stopImmediatePropagation();
         if (e && e.preventDefault) e.preventDefault();
         clearTimers();
+        if (els["pm-listen-screen"] && !els["pm-listen-screen"].classList.contains("hidden")) {
+          listenStop();
+          show(els["pm-listen-screen"], false);
+          renderHome();
+          return;
+        }
         if (session && session.phase !== "home" && session.phase !== "done") {
           renderHome();
           return;

@@ -711,6 +711,12 @@
     .pm-score-total { font-size: 1.4rem; color: var(--sub); }
     .pm-foot { max-width: 34rem; width: 100%; margin: 1rem auto 0; text-align: center;
       color: var(--sub); font-size: 0.78rem; }
+    .pm-speed-row { display: flex; align-items: center; justify-content: center; gap: 0.6rem;
+      margin-top: 0.9rem; }
+    .pm-speed-row select { background: var(--bg); border: 1px solid var(--line); color: var(--text);
+      border-radius: 0.6rem; padding: 0.4rem 0.6rem; font: inherit; }
+    #pm-listen-screen .pm-primary { flex: 2; }
+    #pm-listen-screen .pm-secondary { flex: 1; }
     #pm-toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(1rem + env(safe-area-inset-bottom));
       z-index: 10001; background: var(--text); color: var(--bg); padding: 0.6rem 1rem;
       border-radius: 0.8rem; font-size: 0.88rem; max-width: 90vw; text-align: center; }
@@ -741,10 +747,11 @@
 
       <div id="pm-home" class="pm-card hidden">
         <div id="pm-kicker" class="pm-kicker">BÀI 1 · A1</div>
-        <h1 id="pm-title">12 câu hôm nay</h1>
+        <h1 id="pm-title">12 từ và câu hôm nay</h1>
         <p id="pm-home-sub" class="pm-sub">Nghe tiếng Việt, tự nói, rồi nghe đáp án.</p>
         <div id="pm-progress-wrap" class="pm-progress hidden"><div id="pm-progress-bar"></div></div>
         <button id="pm-start" class="pm-primary" type="button">Bắt đầu bài 1 →</button>
+        <button id="pm-listen" class="pm-secondary" type="button">🎧 Nghe bài này</button>
       </div>
 
       <div id="pm-step" class="pm-card hidden">
@@ -753,14 +760,14 @@
           <button id="pm-quit" class="pm-link" type="button">Thoát bài</button>
         </div>
         <div id="pm-cue-wrap">
-          <div class="pm-kicker">Nói câu này bằng tiếng Anh</div>
+          <div id="pm-stage" class="pm-kicker">Nói câu này bằng tiếng Anh</div>
           <div id="pm-cue" class="pm-cue"></div>
           <button id="pm-cue-play" class="pm-secondary" type="button">🔊 Nghe lại câu hỏi</button>
         </div>
         <div id="pm-silence" class="pm-silence hidden">
           <div class="pm-dot"></div>
           <div id="pm-count" class="pm-count">4</div>
-          <p class="pm-sub">Đừng nhìn đáp án. Tự nói câu này trước.</p>
+          <p id="pm-silence-hint" class="pm-sub">Đừng nhìn đáp án. Tự nói câu này trước.</p>
           <button id="pm-mic" class="pm-secondary" type="button">🎤 Nói thử</button>
           <input id="pm-mic-input" class="hidden" type="hidden" autocomplete="off" aria-hidden="true">
           <div id="pm-mic-note" class="pm-mic-note"></div>
@@ -770,7 +777,8 @@
           <div class="pm-answer-lbl">Đáp án</div>
           <div id="pm-answer-text" class="pm-answer-text"></div>
           <button id="pm-slow" class="pm-secondary" type="button">🐢 Nhắc lại chậm</button>
-          <div class="pm-grade">
+          <button id="pm-continue" class="pm-primary hidden" type="button">Câu ví dụ tiếp →</button>
+          <div id="pm-grade" class="pm-grade">
             <button id="pm-wrong" class="pm-grade-btn bad" type="button">Chưa nói được</button>
             <button id="pm-right" class="pm-grade-btn good" type="button">Nói được ✓</button>
           </div>
@@ -785,6 +793,29 @@
         <button id="pm-next" class="pm-primary" type="button">Bài tiếp theo →</button>
         <button id="pm-again" class="pm-link" type="button">Ôn lại bài này</button>
         <button id="pm-home-btn" class="pm-link" type="button">Về màn hình chính</button>
+      </div>
+
+      <div id="pm-listen-screen" class="pm-card hidden" aria-label="Nghe thụ động cả bài">
+        <div class="pm-step-top">
+          <span id="pm-listen-counter">1 / 12</span>
+          <button id="pm-listen-close" class="pm-link" type="button">Đóng</button>
+        </div>
+        <div class="pm-kicker">Đang nghe cả bài</div>
+        <div id="pm-listen-word" class="pm-answer-text">hello</div>
+        <div id="pm-listen-meaning" class="pm-sub">xin chào</div>
+        <div class="pm-grade">
+          <button id="pm-listen-prev" class="pm-secondary" type="button" aria-label="Câu trước">⏮</button>
+          <button id="pm-listen-toggle" class="pm-primary" type="button">▶ Phát</button>
+          <button id="pm-listen-next" class="pm-secondary" type="button" aria-label="Câu sau">⏭</button>
+        </div>
+        <label class="pm-sub pm-speed-row">Tốc độ
+          <select id="pm-listen-speed" aria-label="Tốc độ đọc">
+            <option value="0.85">Chậm</option>
+            <option value="1" selected>Thường</option>
+            <option value="1.15">Nhanh</option>
+          </select>
+        </label>
+        <div id="pm-listen-status" class="pm-mic-note"></div>
       </div>
     </div>
 

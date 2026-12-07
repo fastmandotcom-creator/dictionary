@@ -42,13 +42,18 @@ class El {
 }
 
 const IDS = [
-  'pimsleur-screen', 'pm-safety', 'pm-safety-ok', 'pm-sound', 'pm-legacy',
+  'pimsleur-screen', 'pm-safety', 'pm-safety-ok', 'pm-sound',
   'pm-loading', 'pm-error', 'pm-home', 'pm-kicker', 'pm-title', 'pm-home-sub',
-  'pm-progress-wrap', 'pm-progress-bar', 'pm-start', 'pm-step', 'pm-counter', 'pm-quit',
-  'pm-cue-wrap', 'pm-cue', 'pm-cue-play', 'pm-silence', 'pm-count', 'pm-mic',
+  'pm-progress-wrap', 'pm-progress-bar', 'pm-start', 'pm-listen',
+  'pm-step', 'pm-counter', 'pm-quit', 'pm-stage', 'pm-cue-wrap', 'pm-cue', 'pm-cue-play',
+  'pm-silence', 'pm-count', 'pm-silence-hint', 'pm-mic',
   'pm-mic-note', 'pm-mic-input', 'pm-reveal', 'pm-answer', 'pm-answer-text',
-  'pm-slow', 'pm-right', 'pm-wrong', 'pm-done', 'pm-done-title', 'pm-done-sub',
-  'pm-score-num', 'pm-next', 'pm-again', 'pm-home-btn', 'pm-toast',
+  'pm-slow', 'pm-continue', 'pm-grade', 'pm-right', 'pm-wrong',
+  'pm-done', 'pm-done-title', 'pm-done-sub',
+  'pm-score-num', 'pm-next', 'pm-again', 'pm-home-btn',
+  'pm-listen-screen', 'pm-listen-counter', 'pm-listen-close', 'pm-listen-word',
+  'pm-listen-meaning', 'pm-listen-status', 'pm-listen-prev', 'pm-listen-toggle',
+  'pm-listen-next', 'pm-listen-speed', 'pm-toast',
 ];
 
 function buildSandbox() {
@@ -107,14 +112,17 @@ async function main() {
   assert.ok(!els['pm-home'].classList.contains('hidden'), 'home card visible after boot');
   assert.ok(els['pm-kicker'].textContent.includes('BÀI 1'), 'lesson 1 shown: ' + els['pm-kicker'].textContent);
   assert.ok(!els['pm-safety'].classList.contains('hidden'), 'driving safety notice shown');
-  // content now comes from the aligned vi/en examples (short, natural sentences)
+  // content comes from the aligned vi/en data: word first, then example sentence
   const vi = JSON.parse(fs.readFileSync(path.join(WWW, 'data/lang/vi.json'), 'utf8'));
   const en = JSON.parse(fs.readFileSync(path.join(WWW, 'data/lang/en.json'), 'utf8'));
   const concept = JSON.parse(fs.readFileSync(path.join(WWW, 'data/concepts.json'), 'utf8'))[0];
   assert.ok(vi.e[concept] && en.e[concept], 'first concept has an aligned pair');
-  const expectedCue = vi.e[concept];
-  const expectedFirst = { s: en.e[concept] };
-  console.log('OK  boot: lesson 1 with 12 curated sentences + safety notice');
+  assert.ok(vi.w[concept] && en.w[concept], 'first concept has a word pair');
+  const wordCue = vi.w[concept];
+  const wordAnswer = en.w[concept];
+  const sentenceCue = vi.e[concept];
+  const sentenceAnswer = en.e[concept];
+  console.log('OK  boot: lesson 1 with 12 word+sentence items + safety notice');
 
   els['pm-safety-ok'].dispatch('click');
   assert.ok(els['pm-safety'].classList.contains('hidden'), 'safety notice dismissed');
@@ -125,20 +133,32 @@ async function main() {
   assert.ok(!els['pm-step'].classList.contains('hidden'), 'step card visible');
   assert.ok(!els['pm-silence'].classList.contains('hidden'), 'silence phase active');
   assert.ok(els['pm-answer'].classList.contains('hidden'), 'answer hidden during silence');
-  assert.strictEqual(els['pm-cue'].textContent, expectedCue, 'cue is the natural Vietnamese example');
-  console.log('OK  cue -> 4s silence with answer hidden');
+  assert.strictEqual(els['pm-cue'].textContent, wordCue, 'cue is the Vietnamese word');
+  console.log('OK  word cue -> silence with answer hidden');
 
-  // 3) reveal -> answer, then grade 12/12 correct -> lesson 2 unlocked
+  // 3) word stage -> sentence stage -> grade; 12/12 correct -> lesson 2 unlocked
+  async function finishItem(ok) {
+    await wait(5);
+    els['pm-reveal'].dispatch('click');    // word answer
+    els['pm-continue'].dispatch('click');  // word -> sentence
+    await wait(5);
+    els['pm-reveal'].dispatch('click');    // sentence answer
+    (ok ? els['pm-right'] : els['pm-wrong']).dispatch('click');
+  }
   els['pm-reveal'].dispatch('click');
   assert.ok(!els['pm-answer'].classList.contains('hidden'), 'answer revealed');
-  assert.strictEqual(els['pm-answer-text'].textContent, expectedFirst.s, 'answer is the EN sentence');
+  assert.strictEqual(els['pm-answer-text'].textContent, wordAnswer, 'word answer first');
+  assert.ok(els['pm-grade'].classList.contains('hidden'), 'grade hidden at word stage');
+  assert.ok(!els['pm-continue'].classList.contains('hidden'), 'continue shown at word stage');
+  els['pm-continue'].dispatch('click');
+  assert.strictEqual(els['pm-cue'].textContent, sentenceCue, 'sentence cue after continue');
+  await wait(5);
+  els['pm-reveal'].dispatch('click');
+  assert.strictEqual(els['pm-answer-text'].textContent, sentenceAnswer, 'sentence answer');
+  assert.ok(!els['pm-grade'].classList.contains('hidden'), 'grade shown at sentence stage');
   els['pm-right'].dispatch('click');
-  assert.ok(els['pm-counter'].textContent.startsWith('2 /'), 'advanced to sentence 2');
-  for (let i = 2; i <= 12; i++) {
-    await wait(5);
-    els['pm-reveal'].dispatch('click');
-    els['pm-right'].dispatch('click');
-  }
+  assert.ok(els['pm-counter'].textContent.startsWith('2 /'), 'advanced to item 2');
+  for (let i = 2; i <= 12; i++) await finishItem(true);
   assert.ok(!els['pm-done'].classList.contains('hidden'), 'summary visible');
   assert.strictEqual(els['pm-score-num'].textContent, '100', '100% accuracy');
   assert.ok(els['pm-done-title'].textContent.includes('Nói tốt'), 'success copy');
@@ -149,11 +169,7 @@ async function main() {
   // 4) 80% gate: 9/12 correct (75%) must NOT unlock lesson 3
   els['pm-next'].dispatch('click');
   await wait(20);
-  for (let i = 1; i <= 12; i++) {
-    await wait(5);
-    els['pm-reveal'].dispatch('click');
-    (i <= 3 ? els['pm-wrong'] : els['pm-right']).dispatch('click');
-  }
+  for (let i = 1; i <= 12; i++) await finishItem(i > 3);
   assert.strictEqual(els['pm-score-num'].textContent, '75', '75% accuracy');
   assert.ok(els['pm-done-title'].textContent.includes('thêm một vòng'), 'gate copy');
   const p2 = await win.SrsStore.get('dict_pimsleur_v1_vi_en');
