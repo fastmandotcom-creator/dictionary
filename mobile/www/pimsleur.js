@@ -26,7 +26,13 @@
   var LESSON_SIZE = 12;       // video: 10-15 useful items per day
   var PASS_RATE = 0.8;        // video: move on only at ~80% correct
   var REVIEW_CAP = 6;        // old items mixed into a new lesson
-  var STORE_KEY = "dict_pimsleur_v1_vi_en";
+  var BASE_LANG = "vi";
+  function targetLang() {
+    var v = prefGet("dict_pimsleur_target", "en");
+    return /^[a-z]{2,3}$/.test(v) ? v : "en";
+  }
+  // Progress is per language pair; the old "…_vi_en" key still matches for en.
+  function storeKey() { return "dict_pimsleur_v1_" + BASE_LANG + "_" + targetLang(); }
 
   var $ = function (id) { return D.getElementById(id) || null; };
   var els = {};
@@ -64,6 +70,14 @@
     return isFinite(v) && v > 0 ? v : 1;
   }
   function micEnabled() { return prefGet("dict_pimsleur_mic", "1") !== "0"; }
+  function langNative(code) {
+    var name = code;
+    var list = (data && data.langs) || [];
+    for (var i = 0; i < list.length; i++) {
+      if (list[i] && list[i].code === code) { name = list[i].native || code; break; }
+    }
+    return name;
+  }
   function applyTheme(t) {
     if (!D.documentElement) return;
     if (t === "light" || t === "dark") {
@@ -116,8 +130,8 @@
     var ids = ["pimsleur-screen", "pm-safety", "pm-safety-ok", "pm-sound",
       "pm-loading", "pm-error", "pm-retry", "pm-home", "pm-kicker", "pm-title", "pm-home-sub",
       "pm-progress-wrap", "pm-progress-bar", "pm-today", "pm-streak", "pm-start", "pm-listen",
-      "pm-settings", "pm-settings-open", "pm-settings-close", "pm-speed", "pm-theme",
-      "pm-mic-toggle", "pm-reset",
+      "pm-settings", "pm-settings-open", "pm-settings-close", "pm-target", "pm-speed",
+      "pm-theme", "pm-mic-toggle", "pm-reset",
       "pm-step", "pm-counter", "pm-quit", "pm-stage", "pm-cue-wrap", "pm-cue",
       "pm-cue-play", "pm-silence", "pm-count", "pm-silence-hint", "pm-mic",
       "pm-mic-note", "pm-mic-input", "pm-reveal", "pm-answer", "pm-answer-text",
@@ -147,7 +161,7 @@
   }
   function readProgress() {
     if (window.SrsStore && window.SrsStore.get) {
-      return window.SrsStore.get(STORE_KEY).then(normalizeProgress, function () {
+      return window.SrsStore.get(storeKey()).then(normalizeProgress, function () {
         return readProgressLocal();
       });
     }
@@ -155,17 +169,17 @@
   }
   function readProgressLocal() {
     try {
-      return normalizeProgress(JSON.parse(window.localStorage.getItem(STORE_KEY) || "null"));
+      return normalizeProgress(JSON.parse(window.localStorage.getItem(storeKey()) || "null"));
     } catch (e) { return blankProgress(); }
   }
   function writeProgress() {
     if (window.SrsStore && window.SrsStore.set) {
-      return window.SrsStore.set(STORE_KEY, progress).catch(function () { writeProgressLocal(); });
+      return window.SrsStore.set(storeKey(), progress).catch(function () { writeProgressLocal(); });
     }
     return Promise.resolve(writeProgressLocal());
   }
   function writeProgressLocal() {
-    try { window.localStorage.setItem(STORE_KEY, JSON.stringify(progress)); } catch (e) {}
+    try { window.localStorage.setItem(storeKey(), JSON.stringify(progress)); } catch (e) {}
   }
 
   // ------------------------------------------------------------------ data
@@ -181,31 +195,34 @@
     // Only the aligned bilingual data: drills.json is 22 MB and was fetched +
     // parsed on every boot just for a fallback that the aligned examples make
     // unnecessary (every concept has a vi/en example).
+    var tl = targetLang();
     return Promise.all([
       fetchJSON(base + "concepts.json"),
-      fetchJSON(base + "lang/vi.json"),
-      fetchJSON(base + "lang/en.json")
+      fetchJSON(base + "langs.json"),
+      fetchJSON(base + "lang/" + BASE_LANG + ".json"),
+      fetchJSON(base + "lang/" + tl + ".json")
     ]).then(function (parts) {
       var concepts = parts[0] || [];
-      var vi = parts[1] || { e: {} };
-      var en = parts[2] || { e: {} };
+      var langs = parts[1] || [];
+      var base = parts[2] || { e: {} };
+      var learn = parts[3] || { e: {} };
       var pool = [];
       for (var rank = 0; rank < concepts.length; rank++) {
         var id = concepts[rank];
-        var cue = String((vi.e && vi.e[id]) || "").trim();
-        var answer = String((en.e && en.e[id]) || "").trim();
+        var cue = String((base.e && base.e[id]) || "").trim();
+        var answer = String((learn.e && learn.e[id]) || "").trim();
         if (!cue || !answer) continue;
         pool.push({
           id: id, s: answer, h: cue,
-          wv: String((vi.w && vi.w[id]) || "").trim(),
-          we: String((en.w && en.w[id]) || "").trim(),
+          wv: String((base.w && base.w[id]) || "").trim(),
+          we: String((learn.w && learn.w[id]) || "").trim(),
           rank: rank, level: levelOf(rank)
         });
       }
-      if (!pool.length) throw new Error("Không có câu song ngữ trong kho dữ liệu");
+      if (!pool.length) throw new Error("Ngôn ngữ này chưa có đủ dữ liệu song ngữ");
       var byId = {};
       for (var k = 0; k < pool.length; k++) byId[pool[k].id] = pool[k];
-      data = { concepts: concepts, pool: pool, byId: byId };
+      data = { concepts: concepts, pool: pool, byId: byId, langs: langs };
     });
   }
 
@@ -345,7 +362,25 @@
       : "Bắt đầu bài " + (n.lessonIndex + 1) + " →";
   }
 
+  function fillTargetSelect() {
+    var sel = els["pm-target"];
+    if (!sel || !data) return;
+    var langs = data.langs || [];
+    if (!sel.options || !sel.options.length) {
+      if ("innerHTML" in sel) sel.innerHTML = "";
+      for (var i = 0; i < langs.length; i++) {
+        var l = langs[i];
+        if (!l || !l.code || l.code === BASE_LANG) continue;
+        var opt = D.createElement("option");
+        opt.value = l.code;
+        opt.textContent = l.native || l.code;
+        sel.appendChild(opt);
+      }
+    }
+    sel.value = targetLang();
+  }
   function syncSettings() {
+    fillTargetSelect();
     if (els["pm-speed"]) els["pm-speed"].value = String(practiceSpeed());
     if (els["pm-theme"]) els["pm-theme"].value = prefGet("dict_pimsleur_theme", "auto");
     if (els["pm-mic-toggle"]) els["pm-mic-toggle"].checked = micEnabled();
@@ -430,7 +465,8 @@
     session.phase = "cue";
     text(els["pm-counter"], (session.pos + 1) + " / " + session.queue.length
       + (q.retry ? " · nhắc lại" : q.review ? " · ôn lại" : ""));
-    text(els["pm-stage"], isWord ? "Nói từ này bằng tiếng Anh" : "Nói câu này bằng tiếng Anh");
+    var langName = langNative(targetLang());
+    text(els["pm-stage"], (isWord ? "Nói từ này bằng " : "Nói câu này bằng ") + langName);
     text(els["pm-cue"], stageCue(q));
     text(els["pm-answer-text"], stageAnswer(q));
     text(els["pm-silence-hint"], isWord
@@ -483,13 +519,13 @@
     if (!q) return;
     var spokenId = q.item.id, spokenStage = session.stage;
     // Say the answer twice (second time slower), like a Pimsleur prompt.
-    speak(stageAnswer(q), "en", practiceSpeed()).then(function (ok) {
+    speak(stageAnswer(q), targetLang(), practiceSpeed()).then(function (ok) {
       if (!ok) return;
       later(function () {
         if (!session || session.phase !== "answer") return;
         var c = current();
         if (!c || c.item.id !== spokenId || session.stage !== spokenStage) return;
-        speak(stageAnswer(c), "en", practiceSpeed() * 0.75);
+        speak(stageAnswer(c), targetLang(), practiceSpeed() * 0.75);
       }, 650);
     });
     var isWord = session.stage === 0;
@@ -627,10 +663,10 @@
     micActive = true;
     if (els["pm-mic"]) els["pm-mic"].textContent = "⏹ Dừng ghi âm";
     text(els["pm-mic-note"], session && session.stage === 0
-      ? "Đang nghe… nói từ tiếng Anh ngay."
-      : "Đang nghe… nói câu tiếng Anh ngay.");
+      ? "Đang nghe… nói từ ngay."
+      : "Đang nghe… nói câu ngay.");
     try {
-      window.MicAsr.start(input, "en", function (ev) {
+      window.MicAsr.start(input, targetLang(), function (ev) {
         if (!ev) return;
         if (ev.final) micCompare(String(ev.final));
         if (ev.done) {
@@ -660,7 +696,7 @@
       word: it.we || it.s, meaning: it.wv || it.h,
       ro: "", ipa: "",
       exTarget: it.s, exBase: it.h,
-      targetLang: "en", baseLang: "vi", drills: []
+      targetLang: targetLang(), baseLang: BASE_LANG, drills: []
     };
   }
   function readingSpeed() {
@@ -673,10 +709,10 @@
   }
   var ROLE_LABEL = {
     meaning: "Nghĩa · tiếng Việt",
-    word: "Từ · tiếng Anh",
-    repeat: "Nhắc lại · tiếng Anh",
+    word: "Từ",
+    repeat: "Nhắc lại",
     ex_base: "Ví dụ · tiếng Việt",
-    ex_target: "Ví dụ · tiếng Anh",
+    ex_target: "Ví dụ",
     drill_base: "Mẫu · tiếng Việt",
     drill_target: "Mẫu · tiếng Anh"
   };
@@ -803,10 +839,10 @@
     var token = ++listening.token;
     var speed = listening.speed;
     var steps = [
-      { t: it.wv || it.h, l: "vi", sp: null, gap: 900, role: "meaning", note: "Nghe nghĩa tiếng Việt…" },
-      { t: it.we || it.s, l: "en", sp: speed, gap: 600, role: "word", note: "Nghe tiếng Anh…" },
-      { t: it.we || it.s, l: "en", sp: Math.max(0.65, speed * 0.75), gap: 1000, role: "repeat", note: "Nhắc lại chậm…" },
-      { t: it.s, l: "en", sp: speed, gap: 1400, role: "ex_target", note: "Nghe câu ví dụ…" }
+      { t: it.wv || it.h, l: BASE_LANG, sp: null, gap: 900, role: "meaning", note: "Nghe nghĩa tiếng Việt…" },
+      { t: it.we || it.s, l: targetLang(), sp: speed, gap: 600, role: "word", note: "Nghe ngoại ngữ…" },
+      { t: it.we || it.s, l: targetLang(), sp: Math.max(0.65, speed * 0.75), gap: 1000, role: "repeat", note: "Nhắc lại chậm…" },
+      { t: it.s, l: targetLang(), sp: speed, gap: 1400, role: "ex_target", note: "Nghe câu ví dụ…" }
     ];
     (function run(i) {
       if (!listening.playing || token !== listening.token) return;
@@ -844,6 +880,7 @@
     });
     click("pm-safety-ok", function () {
       progress.safetySeen = true;
+      prefSet("dict_pimsleur_safety_seen", "1");
       writeProgress();
       show(els["pm-safety"], false);
     });
@@ -858,7 +895,7 @@
     click("pm-continue", continueStage);
     click("pm-slow", function () {
       var q = current();
-      if (q) speak(stageAnswer(q), "en", practiceSpeed() * 0.75);
+      if (q) speak(stageAnswer(q), targetLang(), practiceSpeed() * 0.75);
     });
     click("pm-retry", function () { boot(); });
     click("pm-settings-open", openSettings);
@@ -876,6 +913,16 @@
     bindPref("pm-speed", "speed");
     bindPref("pm-theme", "theme");
     bindPref("pm-mic-toggle", "mic", "change");
+    if (els["pm-target"] && els["pm-target"].addEventListener) {
+      els["pm-target"].addEventListener("change", function () {
+        prefSet("dict_pimsleur_target", els["pm-target"].value);
+        listenStop();
+        data = null;
+        session = null;
+        progress = null;
+        boot();
+      });
+    }
     click("pm-skip", skipItem);
     click("pm-right", function () { grade("good"); });
     click("pm-hard", function () { grade("hard"); });
@@ -970,7 +1017,9 @@
     }).then(function (p) {
       progress = p;
       syncSound();
-      if (!progress.safetySeen) show(els["pm-safety"], true);
+      if (!progress.safetySeen && prefGet("dict_pimsleur_safety_seen", "0") !== "1") {
+        show(els["pm-safety"], true);
+      }
       renderHome();
     }).catch(function (err) {
       show(els["pm-loading"], false);

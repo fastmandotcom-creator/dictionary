@@ -19,8 +19,9 @@ Mỗi mục có **2 tầng: từ → câu**.
 `lang/en.json` (câu tự nhiên, ngắn gọn). Ứng dụng không tải `drills.json`
 (22 MB) khi khởi động; file vẫn giữ cho pipeline/legacy test. Câu cũ ôn sau 1/3/7 ngày được trộn vào bài mới. Nút **🎧 Nghe bài này**
 phát lại cùng bộ bài ở chế độ thụ động (Android chạy nền qua `AudioLearningService`).
-Bài sau chỉ mở khi đúng ≥80% bài trước. Tiến độ lưu riêng trong IndexedDB
-khoá `dict_pimsleur_v1_vi_en`. Không còn UI legacy / bottom-nav; `app.js`
+Bài sau chỉ mở khi đúng ≥80% bài trước. Ngôn ngữ đích chọn trong Cài đặt
+(35 ngôn ngữ có trong data; gốc luôn tiếng Việt). Tiến độ lưu riêng theo cặp
+ngôn ngữ trong IndexedDB, khoá `dict_pimsleur_v1_vi_<target>`. Không còn UI legacy / bottom-nav; `app.js`
 không được nạp trong app mới (giữ file để tham khảo/test). Chạy test:
 `node tests/mobile_pimsleur.mjs`.
 

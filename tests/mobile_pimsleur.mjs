@@ -45,7 +45,7 @@ const IDS = [
   'pimsleur-screen', 'pm-safety', 'pm-safety-ok', 'pm-sound',
   'pm-loading', 'pm-error', 'pm-home', 'pm-kicker', 'pm-title', 'pm-home-sub',
   'pm-progress-wrap', 'pm-progress-bar', 'pm-today', 'pm-streak', 'pm-start', 'pm-listen',
-  'pm-settings', 'pm-settings-open', 'pm-settings-close', 'pm-speed', 'pm-theme',
+  'pm-settings', 'pm-settings-open', 'pm-settings-close', 'pm-target', 'pm-speed', 'pm-theme',
   'pm-mic-toggle', 'pm-reset', 'pm-retry',
   'pm-step', 'pm-counter', 'pm-quit', 'pm-stage', 'pm-cue-wrap', 'pm-cue', 'pm-cue-play',
   'pm-silence', 'pm-count', 'pm-silence-hint', 'pm-mic',
@@ -223,6 +223,20 @@ async function main() {
   els['pm-settings-close'].dispatch('click');
   assert.ok(els['pm-settings'].classList.contains('hidden'), 'settings close');
   console.log('OK  home stats + settings open/close');
+
+  // 9) switch the target language: Vietnamese stays the cue, the answer changes
+  els['pm-target'].value = 'ja';
+  els['pm-target'].dispatch('change');
+  await wait(200);
+  assert.ok(!els['pm-home'].classList.contains('hidden'), 'home after language switch');
+  els['pm-start'].dispatch('click');
+  await wait(20);
+  const ja = JSON.parse(fs.readFileSync(path.join(WWW, 'data/lang/ja.json'), 'utf8'));
+  assert.ok(els['pm-stage'].textContent.includes('日本語'), 'stage names the target: ' + els['pm-stage'].textContent);
+  assert.strictEqual(els['pm-cue'].textContent, vi.w[concept], 'cue stays Vietnamese');
+  els['pm-reveal'].dispatch('click');
+  assert.strictEqual(els['pm-answer-text'].textContent, ja.w[concept], 'answer is Japanese');
+  console.log('OK  target language switch (vi -> ja)');
 
   console.log('\nALL PIMSLEUR MODE TESTS PASSED');
 }
