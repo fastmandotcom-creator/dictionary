@@ -126,7 +126,8 @@
       "pm-score-num", "pm-next", "pm-again", "pm-home-btn",
       "pm-listen-screen", "pm-listen-counter", "pm-listen-close", "pm-listen-word",
       "pm-listen-meaning", "pm-listen-status", "pm-listen-prev", "pm-listen-toggle",
-      "pm-listen-next", "pm-listen-speed", "pm-listen-sleep", "pm-toast"];
+      "pm-listen-next", "pm-listen-speed", "pm-listen-sleep",
+      "pm-listen-role", "pm-listen-line", "pm-toast"];
     for (var i = 0; i < ids.length; i++) els[ids[i]] = $(ids[i]);
   }
 
@@ -670,6 +671,19 @@
     var v = els["pm-listen-sleep"] ? parseInt(els["pm-listen-sleep"].value, 10) : 0;
     return isFinite(v) && v > 0 ? v : 0;
   }
+  var ROLE_LABEL = {
+    meaning: "Nghĩa · tiếng Việt",
+    word: "Từ · tiếng Anh",
+    repeat: "Nhắc lại · tiếng Anh",
+    ex_base: "Ví dụ · tiếng Việt",
+    ex_target: "Ví dụ · tiếng Anh",
+    drill_base: "Mẫu · tiếng Việt",
+    drill_target: "Mẫu · tiếng Anh"
+  };
+  function showListenLine(role, line) {
+    text(els["pm-listen-role"], ROLE_LABEL[role] || "Đang nghe");
+    text(els["pm-listen-line"], line || "");
+  }
   function renderListen() {
     var list = listenList();
     if (!list.length) return;
@@ -691,6 +705,8 @@
     listening.index = 0;
     readingSpeed();
     renderListen();
+    var first = listenList()[0];
+    showListenLine("meaning", first ? (first.item.wv || first.item.h) : "");
     listenPlay();
   }
   function listenPlay() {
@@ -749,6 +765,8 @@
     listening.index = 0;
     listening.sleepAt = 0;
     text(els["pm-listen-status"], "");
+    text(els["pm-listen-role"], "");
+    text(els["pm-listen-line"], "");
   }
   function listenToggle() {
     if (listening.playing) listenPause(); else listenPlay();
@@ -785,10 +803,10 @@
     var token = ++listening.token;
     var speed = listening.speed;
     var steps = [
-      { t: it.wv || it.h, l: "vi", sp: null, gap: 900, note: "Nghe nghĩa tiếng Việt…" },
-      { t: it.we || it.s, l: "en", sp: speed, gap: 600, note: "Nghe tiếng Anh…" },
-      { t: it.we || it.s, l: "en", sp: Math.max(0.65, speed * 0.75), gap: 1000, note: "Nhắc lại chậm…" },
-      { t: it.s, l: "en", sp: speed, gap: 1400, note: "Nghe câu ví dụ…" }
+      { t: it.wv || it.h, l: "vi", sp: null, gap: 900, role: "meaning", note: "Nghe nghĩa tiếng Việt…" },
+      { t: it.we || it.s, l: "en", sp: speed, gap: 600, role: "word", note: "Nghe tiếng Anh…" },
+      { t: it.we || it.s, l: "en", sp: Math.max(0.65, speed * 0.75), gap: 1000, role: "repeat", note: "Nhắc lại chậm…" },
+      { t: it.s, l: "en", sp: speed, gap: 1400, role: "ex_target", note: "Nghe câu ví dụ…" }
     ];
     (function run(i) {
       if (!listening.playing || token !== listening.token) return;
@@ -805,6 +823,7 @@
       }
       var st = steps[i];
       text(els["pm-listen-status"], st.note);
+      showListenLine(st.role, st.t);
       speakAwait(st.t, st.l, st.sp).then(function () {
         if (!listening.playing || token !== listening.token) return;
         later(function () { run(i + 1); }, st.gap);
@@ -891,6 +910,7 @@
           if (typeof st.index === "number" && st.index >= 0) listening.index = st.index;
           if (st.word) text(els["pm-listen-word"], st.word);
           if (st.meaning) text(els["pm-listen-meaning"], st.meaning);
+          if (st.stepText || st.stepRole) showListenLine(st.stepRole, st.stepText);
           if (st.total) text(els["pm-listen-counter"], ((st.index || 0) + 1) + " / " + st.total);
           if (st.status) {
             listening.playing = st.status === "playing" || st.status === "loading";

@@ -726,6 +726,8 @@
       color: var(--sub); font-size: 0.82rem; margin: 0.2rem 0 0.35rem; }
     #pm-listen-screen .pm-primary { flex: 2; }
     #pm-listen-screen .pm-secondary { flex: 1; }
+    .pm-listen-line { font-size: 1.15rem; line-height: 1.45; font-weight: 600;
+      min-height: 3.4rem; margin: 0.15rem 0 0.9rem; color: var(--text); }
     #pm-toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(1rem + env(safe-area-inset-bottom));
       z-index: 10001; background: var(--text); color: var(--bg); padding: 0.6rem 1rem;
       border-radius: 0.8rem; font-size: 0.88rem; max-width: 90vw; text-align: center; }
@@ -844,6 +846,8 @@
         <div class="pm-kicker">Đang nghe cả bài</div>
         <div id="pm-listen-word" class="pm-answer-text">hello</div>
         <div id="pm-listen-meaning" class="pm-sub">xin chào</div>
+        <div id="pm-listen-role" class="pm-kicker"></div>
+        <div id="pm-listen-line" class="pm-listen-line" aria-live="polite"></div>
         <div class="pm-grade">
           <button id="pm-listen-prev" class="pm-secondary" type="button" aria-label="Câu trước">⏮</button>
           <button id="pm-listen-toggle" class="pm-primary" type="button">▶ Phát</button>

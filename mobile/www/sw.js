@@ -9,7 +9,7 @@
  * Registered in index.html:
  *   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
  */
-const CACHE = 'dict-learn-v24'; // v24: no 22 MB drills fetch at boot, skip-known item
+const CACHE = 'dict-learn-v25'; // v25: listening shows the spoken line and its role
 
 // Core app shell (always cached; revalidated on each navigate)
 const SHELL = [
