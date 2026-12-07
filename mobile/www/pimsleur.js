@@ -220,6 +220,9 @@
   }
 
   // --------------------------------------------------------------- session
+  function maxLessonIndex() {
+    return Math.max(0, Math.ceil(data.pool.length / LESSON_SIZE) - 1);
+  }
   function lessonItems(index) {
     var start = index * LESSON_SIZE;
     var out = data.pool.slice(start, start + LESSON_SIZE);
@@ -231,6 +234,8 @@
   function buildSession(forceIndex) {
     var today = todayISO();
     var lessonIndex = forceIndex == null ? progress.unlocked : forceIndex;
+    // Never slice past the pool: the old wrap-around silently replayed lesson 1.
+    if (lessonIndex > maxLessonIndex()) lessonIndex = maxLessonIndex();
     var fresh = lessonItems(lessonIndex);
     var freshIds = {};
     for (var i = 0; i < fresh.length; i++) freshIds[fresh[i].id] = 1;
@@ -276,6 +281,13 @@
   }
   function stageAnswer(q) {
     return session.stage === 0 ? q.item.we : q.item.s;
+  }
+  // Longer sentences need more retrieval time (3s floor, 7s ceiling).
+  function silenceFor(q) {
+    if (!q) return SILENCE_MS;
+    if (session.stage === 0) return WORD_SILENCE_MS;
+    var words = String(q.item.s || "").split(/\s+/).filter(Boolean).length;
+    return Math.min(7000, Math.max(SILENCE_MS, 2500 + words * 350));
   }
 
   // ------------------------------------------------------------------- TTS
@@ -394,7 +406,8 @@
     if (session.stage === 0 && !hasWordStage(q)) session.stage = 1;
     var isWord = session.stage === 0;
     session.phase = "cue";
-    text(els["pm-counter"], (session.pos + 1) + " / " + session.queue.length + (q.review ? " · ôn lại" : ""));
+    text(els["pm-counter"], (session.pos + 1) + " / " + session.queue.length
+      + (q.retry ? " · nhắc lại" : q.review ? " · ôn lại" : ""));
     text(els["pm-stage"], isWord ? "Nói từ này bằng tiếng Anh" : "Nói câu này bằng tiếng Anh");
     text(els["pm-cue"], stageCue(q));
     text(els["pm-answer-text"], stageAnswer(q));
@@ -417,7 +430,7 @@
     session.phase = "silence";
     show(els["pm-silence"], true);
     if (els["pm-reveal"]) els["pm-reveal"].disabled = true;
-    var ms = session.stage === 0 ? WORD_SILENCE_MS : SILENCE_MS;
+    var ms = silenceFor(current());
     var left = Math.ceil(ms / 1000);
     text(els["pm-count"], left);
     var tick = setInterval(function () {
@@ -462,19 +475,35 @@
     var q = current();
     if (!q) return;
     var id = q.item.id;
-    session.results[id] = !!ok;
-    var prev = progress.items[id];
-    // simple, evidence-based gaps: 1 day -> 3 days -> 7 days (no 11-step formula)
-    var interval = ok
-      ? (prev && prev.interval ? Math.min(7, prev.interval === 1 ? 3 : prev.interval * 2) : 1)
-      : 1;
-    progress.items[id] = {
-      correct: !!ok,
-      interval: interval,
-      due: isoAfter(interval),
-      last: todayISO()
-    };
-    writeProgress();
+    var first = !Object.prototype.hasOwnProperty.call(session.results, id);
+    if (first) {
+      session.results[id] = !!ok;
+      // Expanding intervals with an ease factor (SM-2 style, capped at 180
+      // days). The old 7-day cap meant every old item stayed in the queue
+      // forever.
+      var prev = progress.items[id] || null;
+      var ease = prev && prev.ease ? prev.ease : 2.3;
+      var reps = prev && prev.reps ? prev.reps : 0;
+      var interval;
+      if (!ok) {
+        interval = 1;
+        reps = 0;
+        ease = Math.max(1.3, ease - 0.2);
+      } else {
+        reps += 1;
+        interval = reps === 1 ? 1
+          : Math.min(180, Math.max(3, Math.round((prev && prev.interval ? prev.interval : 3) * ease)));
+        ease = Math.min(2.8, ease + 0.05);
+      }
+      progress.items[id] = {
+        correct: !!ok, interval: interval, reps: reps, ease: ease,
+        due: isoAfter(interval), last: todayISO()
+      };
+      writeProgress();
+      // Re-ask a missed item once at the end of the same session; retries
+      // never change the 80% score.
+      if (!ok) session.queue.push({ item: q.item, review: q.review, retry: true });
+    }
     session.pos++;
     session.stage = 0;
     if (session.pos >= session.queue.length) finish();

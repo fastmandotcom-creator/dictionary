@@ -166,12 +166,16 @@ async function main() {
   assert.ok(els['pm-done-title'].textContent.includes('Nói tốt'), 'success copy');
   const p1 = await win.SrsStore.get('dict_pimsleur_v1_vi_en');
   assert.strictEqual(p1.unlocked, 1, 'lesson 2 unlocked at 100%');
+  assert.strictEqual(p1.items[concept].reps, 1, 'SRS reps recorded');
+  assert.strictEqual(p1.items[concept].interval, 1, 'first success = 1 day');
   console.log('OK  12/12 graded -> 100% -> next lesson unlocked + persisted');
 
   // 4) 80% gate: 9/12 correct (75%) must NOT unlock lesson 3
   els['pm-next'].dispatch('click');
   await wait(20);
   for (let i = 1; i <= 12; i++) await finishItem(i > 3);
+  assert.strictEqual(win.Pimsleur.session().queue.length, 15, '3 missed items requeued in-session');
+  for (let i = 0; i < 5 && els['pm-done'].classList.contains('hidden'); i++) await finishItem(true);
   assert.strictEqual(els['pm-score-num'].textContent, '75', '75% accuracy');
   assert.ok(els['pm-done-title'].textContent.includes('thêm một vòng'), 'gate copy');
   const p2 = await win.SrsStore.get('dict_pimsleur_v1_vi_en');
