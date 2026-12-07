@@ -50,7 +50,7 @@ const IDS = [
   'pm-step', 'pm-counter', 'pm-quit', 'pm-stage', 'pm-cue-wrap', 'pm-cue', 'pm-cue-play',
   'pm-silence', 'pm-count', 'pm-silence-hint', 'pm-mic',
   'pm-mic-note', 'pm-mic-input', 'pm-reveal', 'pm-answer', 'pm-answer-text',
-  'pm-slow', 'pm-continue', 'pm-grade', 'pm-right', 'pm-hard', 'pm-wrong',
+  'pm-slow', 'pm-continue', 'pm-grade', 'pm-right', 'pm-hard', 'pm-wrong', 'pm-skip',
   'pm-done', 'pm-done-title', 'pm-done-sub',
   'pm-score-num', 'pm-next', 'pm-again', 'pm-home-btn',
   'pm-listen-screen', 'pm-listen-counter', 'pm-listen-close', 'pm-listen-word',
@@ -194,12 +194,19 @@ async function main() {
   assert.ok(els['pm-counter'].textContent.startsWith('3 /'), 'resumed at item 3: ' + els['pm-counter'].textContent);
   console.log('OK  resume mid-lesson');
 
-  // 6) single-mode app: no legacy UI to fall back to
+  // 6) skip marks the item as mastered (60-day gap) and advances
+  await wait(5);
+  els['pm-reveal'].dispatch('click');
+  els['pm-skip'].dispatch('click');
+  assert.ok(els['pm-counter'].textContent.startsWith('4 /'), 'skip advances: ' + els['pm-counter'].textContent);
+  console.log('OK  skip marks known item and advances');
+
+  // 7) single-mode app: no legacy UI to fall back to
   assert.ok(body.classList.contains('pimsleur-mode'), 'still in single Pimsleur mode');
   assert.strictEqual(doc.querySelector('#bottom-nav'), null, 'no legacy bottom nav');
   console.log('OK  single-mode app, no legacy switch');
 
-  // 7) home stats + settings + sleep timer wiring
+  // 8) home stats + settings + sleep timer wiring
   assert.ok(/Hôm nay: \d+\/12/.test(els['pm-today'].textContent), 'today progress: ' + els['pm-today'].textContent);
   assert.ok(/Chuỗi \d+ ngày/.test(els['pm-streak'].textContent), 'streak: ' + els['pm-streak'].textContent);
   els['pm-settings-open'].dispatch('click');

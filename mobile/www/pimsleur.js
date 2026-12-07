@@ -121,7 +121,7 @@
       "pm-step", "pm-counter", "pm-quit", "pm-stage", "pm-cue-wrap", "pm-cue",
       "pm-cue-play", "pm-silence", "pm-count", "pm-silence-hint", "pm-mic",
       "pm-mic-note", "pm-mic-input", "pm-reveal", "pm-answer", "pm-answer-text",
-      "pm-slow", "pm-continue", "pm-grade", "pm-right", "pm-hard", "pm-wrong",
+      "pm-slow", "pm-continue", "pm-grade", "pm-right", "pm-hard", "pm-wrong", "pm-skip",
       "pm-done", "pm-done-title", "pm-done-sub",
       "pm-score-num", "pm-next", "pm-again", "pm-home-btn",
       "pm-listen-screen", "pm-listen-counter", "pm-listen-close", "pm-listen-word",
@@ -177,37 +177,23 @@
   function loadData() {
     var lite = !!(window.location && /[?&]lite=1/.test(window.location.search || ""));
     var base = lite ? "data/lite/" : "data/";
-    // Prefer the aligned vi<->en examples: they are natural, short, communicative
-    // sentences. drills.json is only a fallback (its hints read like templates).
+    // Only the aligned bilingual data: drills.json is 22 MB and was fetched +
+    // parsed on every boot just for a fallback that the aligned examples make
+    // unnecessary (every concept has a vi/en example).
     return Promise.all([
       fetchJSON(base + "concepts.json"),
       fetchJSON(base + "lang/vi.json"),
-      fetchJSON(base + "lang/en.json"),
-      fetchJSON(base + "drills.json")
+      fetchJSON(base + "lang/en.json")
     ]).then(function (parts) {
       var concepts = parts[0] || [];
       var vi = parts[1] || { e: {} };
       var en = parts[2] || { e: {} };
-      var drills = parts[3] || {};
       var pool = [];
       for (var rank = 0; rank < concepts.length; rank++) {
         var id = concepts[rank];
         var cue = String((vi.e && vi.e[id]) || "").trim();
         var answer = String((en.e && en.e[id]) || "").trim();
-        if (!cue || !answer) {
-          var rows = drills[id];
-          if (!rows || !rows.length) continue;
-          var pick = null;
-          for (var i = 0; i < rows.length; i++) {
-            var r = rows[i];
-            if (!r || !r.s || !(r.h || "").trim()) continue;
-            if (r.t === "present_simple" && r.p === "affirmative") { pick = r; break; }
-            if (!pick) pick = r;
-          }
-          if (!pick) continue;
-          cue = String(pick.h).trim();
-          answer = String(pick.s).trim();
-        }
+        if (!cue || !answer) continue;
         pool.push({
           id: id, s: answer, h: cue,
           wv: String((vi.w && vi.w[id]) || "").trim(),
@@ -558,6 +544,24 @@
     if (session.pos >= session.queue.length) finish();
     else { saveResume(); renderStep(); }
   }
+  function skipItem() {
+    if (!session || session.phase !== "answer") return;
+    var q = current();
+    if (!q) return;
+    var id = q.item.id;
+    if (!Object.prototype.hasOwnProperty.call(session.results, id)) {
+      session.results[id] = true;
+      progress.items[id] = {
+        correct: true, interval: 60, reps: 3, ease: 2.5,
+        due: isoAfter(60), last: todayISO()
+      };
+    }
+    toast("Đã đánh dấu thuộc · hẹn lại sau 60 ngày.");
+    session.pos++;
+    session.stage = 0;
+    if (session.pos >= session.queue.length) finish();
+    else { saveResume(); renderStep(); }
+  }
   function finish() {
     clearTimers();
     session.phase = "done";
@@ -853,6 +857,7 @@
     bindPref("pm-speed", "speed");
     bindPref("pm-theme", "theme");
     bindPref("pm-mic-toggle", "mic", "change");
+    click("pm-skip", skipItem);
     click("pm-right", function () { grade("good"); });
     click("pm-hard", function () { grade("hard"); });
     click("pm-wrong", function () { grade("again"); });
