@@ -44,7 +44,9 @@ class El {
 const IDS = [
   'pimsleur-screen', 'pm-safety', 'pm-safety-ok', 'pm-sound',
   'pm-loading', 'pm-error', 'pm-home', 'pm-kicker', 'pm-title', 'pm-home-sub',
-  'pm-progress-wrap', 'pm-progress-bar', 'pm-start', 'pm-listen',
+  'pm-progress-wrap', 'pm-progress-bar', 'pm-today', 'pm-streak', 'pm-start', 'pm-listen',
+  'pm-settings', 'pm-settings-open', 'pm-settings-close', 'pm-speed', 'pm-theme',
+  'pm-mic-toggle', 'pm-reset', 'pm-retry',
   'pm-step', 'pm-counter', 'pm-quit', 'pm-stage', 'pm-cue-wrap', 'pm-cue', 'pm-cue-play',
   'pm-silence', 'pm-count', 'pm-silence-hint', 'pm-mic',
   'pm-mic-note', 'pm-mic-input', 'pm-reveal', 'pm-answer', 'pm-answer-text',
@@ -53,7 +55,7 @@ const IDS = [
   'pm-score-num', 'pm-next', 'pm-again', 'pm-home-btn',
   'pm-listen-screen', 'pm-listen-counter', 'pm-listen-close', 'pm-listen-word',
   'pm-listen-meaning', 'pm-listen-status', 'pm-listen-prev', 'pm-listen-toggle',
-  'pm-listen-next', 'pm-listen-speed', 'pm-toast',
+  'pm-listen-next', 'pm-listen-speed', 'pm-listen-sleep', 'pm-toast',
 ];
 
 function buildSandbox() {
@@ -180,6 +182,15 @@ async function main() {
   assert.ok(body.classList.contains('pimsleur-mode'), 'still in single Pimsleur mode');
   assert.strictEqual(doc.querySelector('#bottom-nav'), null, 'no legacy bottom nav');
   console.log('OK  single-mode app, no legacy switch');
+
+  // 6) home stats + settings + sleep timer wiring
+  assert.ok(/Hôm nay: \d+\/12/.test(els['pm-today'].textContent), 'today progress: ' + els['pm-today'].textContent);
+  assert.ok(/Chuỗi \d+ ngày/.test(els['pm-streak'].textContent), 'streak: ' + els['pm-streak'].textContent);
+  els['pm-settings-open'].dispatch('click');
+  assert.ok(!els['pm-settings'].classList.contains('hidden'), 'settings open');
+  els['pm-settings-close'].dispatch('click');
+  assert.ok(els['pm-settings'].classList.contains('hidden'), 'settings close');
+  console.log('OK  home stats + settings open/close');
 
   console.log('\nALL PIMSLEUR MODE TESTS PASSED');
 }

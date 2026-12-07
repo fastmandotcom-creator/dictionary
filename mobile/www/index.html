@@ -713,8 +713,15 @@
       color: var(--sub); font-size: 0.78rem; }
     .pm-speed-row { display: flex; align-items: center; justify-content: center; gap: 0.6rem;
       margin-top: 0.9rem; }
-    .pm-speed-row select { background: var(--bg); border: 1px solid var(--line); color: var(--text);
+    .pm-speed-row select, .pm-row select { background: var(--bg); border: 1px solid var(--line); color: var(--text);
       border-radius: 0.6rem; padding: 0.4rem 0.6rem; font: inherit; }
+    .pm-row { display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+      padding: 0.8rem 0; border-bottom: 1px solid var(--line); color: var(--text);
+      font-size: 0.95rem; text-align: left; }
+    .pm-row input[type="checkbox"] { width: 1.4rem; height: 1.4rem; }
+    #pm-settings .pm-link { margin-top: 1rem; }
+    .pm-today-row { display: flex; justify-content: space-between; gap: 1rem;
+      color: var(--sub); font-size: 0.82rem; margin: 0.2rem 0 0.35rem; }
     #pm-listen-screen .pm-primary { flex: 2; }
     #pm-listen-screen .pm-secondary { flex: 1; }
     #pm-toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(1rem + env(safe-area-inset-bottom));
@@ -732,7 +739,7 @@
       <div class="pm-brand">dict<span>·</span>learn<small>Nói trước · nghe sau</small></div>
       <div>
         <button id="pm-sound" class="pm-link" type="button" aria-label="Bật/tắt âm thanh">🔊</button>
-
+        <button id="pm-settings-open" class="pm-link" type="button" aria-label="Cài đặt">⚙</button>
       </div>
     </div>
 
@@ -742,16 +749,46 @@
     </div>
 
     <div class="pm-body">
-      <div id="pm-loading" class="pm-loading">Đang chuẩn bị 12 câu hôm nay…</div>
+      <div id="pm-loading" class="pm-loading">Đang chuẩn bị 12 mục hôm nay…</div>
       <div id="pm-error" class="pm-error hidden"></div>
+      <button id="pm-retry" class="pm-primary hidden" type="button">Thử lại</button>
 
       <div id="pm-home" class="pm-card hidden">
         <div id="pm-kicker" class="pm-kicker">BÀI 1 · A1</div>
         <h1 id="pm-title">12 từ và câu hôm nay</h1>
         <p id="pm-home-sub" class="pm-sub">Nghe tiếng Việt, tự nói, rồi nghe đáp án.</p>
-        <div id="pm-progress-wrap" class="pm-progress hidden"><div id="pm-progress-bar"></div></div>
+        <div class="pm-today-row">
+          <span id="pm-today">Hôm nay: 0/12</span>
+          <span id="pm-streak">Chuỗi 0 ngày</span>
+        </div>
+        <div id="pm-progress-wrap" class="pm-progress"><div id="pm-progress-bar"></div></div>
         <button id="pm-start" class="pm-primary" type="button">Bắt đầu bài 1 →</button>
         <button id="pm-listen" class="pm-secondary" type="button">🎧 Nghe bài này</button>
+      </div>
+
+      <div id="pm-settings" class="pm-card hidden" aria-label="Cài đặt">
+        <div class="pm-step-top">
+          <span>Cài đặt</span>
+          <button id="pm-settings-close" class="pm-link" type="button">Đóng</button>
+        </div>
+        <label class="pm-row">Tốc độ đọc
+          <select id="pm-speed" aria-label="Tốc độ đọc">
+            <option value="0.85">Chậm</option>
+            <option value="1" selected>Thường</option>
+            <option value="1.15">Nhanh</option>
+          </select>
+        </label>
+        <label class="pm-row">Giao diện
+          <select id="pm-theme" aria-label="Giao diện">
+            <option value="auto">Theo máy</option>
+            <option value="light">Sáng</option>
+            <option value="dark">Tối</option>
+          </select>
+        </label>
+        <label class="pm-row">Mic khi học
+          <input id="pm-mic-toggle" type="checkbox" checked>
+        </label>
+        <button id="pm-reset" class="pm-link" type="button">Đặt lại tiến độ</button>
       </div>
 
       <div id="pm-step" class="pm-card hidden">
@@ -813,6 +850,14 @@
             <option value="0.85">Chậm</option>
             <option value="1" selected>Thường</option>
             <option value="1.15">Nhanh</option>
+          </select>
+        </label>
+        <label class="pm-sub pm-speed-row">Hẹn giờ tắt
+          <select id="pm-listen-sleep" aria-label="Hẹn giờ tắt">
+            <option value="0" selected>Tắt</option>
+            <option value="10">10 phút</option>
+            <option value="20">20 phút</option>
+            <option value="30">30 phút</option>
           </select>
         </label>
         <div id="pm-listen-status" class="pm-mic-note"></div>

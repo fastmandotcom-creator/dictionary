@@ -45,10 +45,46 @@
     var d = new Date();
     return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
   }
+  function isoOf(d) {
+    return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+  }
   function isoAfter(days) {
     var d = new Date();
     d.setDate(d.getDate() + days);
-    return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+    return isoOf(d);
+  }
+  function prefGet(key, dflt) {
+    try { var v = window.localStorage.getItem(key); return v == null ? dflt : v; } catch (e) { return dflt; }
+  }
+  function prefSet(key, v) {
+    try { window.localStorage.setItem(key, String(v)); } catch (e) {}
+  }
+  function practiceSpeed() {
+    var v = parseFloat(prefGet("dict_pimsleur_speed", "1"));
+    return isFinite(v) && v > 0 ? v : 1;
+  }
+  function micEnabled() { return prefGet("dict_pimsleur_mic", "1") !== "0"; }
+  function applyTheme(t) {
+    if (!D.documentElement) return;
+    if (t === "light" || t === "dark") {
+      if (D.documentElement.setAttribute) D.documentElement.setAttribute("data-theme", t);
+    } else if (D.documentElement.removeAttribute) {
+      D.documentElement.removeAttribute("data-theme");
+    }
+  }
+  function dailyStats() {
+    var today = todayISO(), done = 0, days = {};
+    Object.keys(progress.items || {}).forEach(function (id) {
+      var rec = progress.items[id];
+      if (!rec || !rec.last) return;
+      var day = String(rec.last).slice(0, 10);
+      days[day] = 1;
+      if (day === today) done++;
+    });
+    var streak = 0, d = new Date();
+    if (!days[today]) d.setDate(d.getDate() - 1); // streak survives until today is done
+    while (days[isoOf(d)]) { streak++; d.setDate(d.getDate() - 1); }
+    return { done: done, streak: streak };
   }
   function levelOf(rank) {
     if (rank < 2000) return "A1";
@@ -78,8 +114,10 @@
 
   function cacheEls() {
     var ids = ["pimsleur-screen", "pm-safety", "pm-safety-ok", "pm-sound",
-      "pm-loading", "pm-error", "pm-home", "pm-kicker", "pm-title", "pm-home-sub",
-      "pm-progress-wrap", "pm-progress-bar", "pm-start", "pm-listen",
+      "pm-loading", "pm-error", "pm-retry", "pm-home", "pm-kicker", "pm-title", "pm-home-sub",
+      "pm-progress-wrap", "pm-progress-bar", "pm-today", "pm-streak", "pm-start", "pm-listen",
+      "pm-settings", "pm-settings-open", "pm-settings-close", "pm-speed", "pm-theme",
+      "pm-mic-toggle", "pm-reset",
       "pm-step", "pm-counter", "pm-quit", "pm-stage", "pm-cue-wrap", "pm-cue",
       "pm-cue-play", "pm-silence", "pm-count", "pm-silence-hint", "pm-mic",
       "pm-mic-note", "pm-mic-input", "pm-reveal", "pm-answer", "pm-answer-text",
@@ -88,7 +126,7 @@
       "pm-score-num", "pm-next", "pm-again", "pm-home-btn",
       "pm-listen-screen", "pm-listen-counter", "pm-listen-close", "pm-listen-word",
       "pm-listen-meaning", "pm-listen-status", "pm-listen-prev", "pm-listen-toggle",
-      "pm-listen-next", "pm-listen-speed", "pm-toast"];
+      "pm-listen-next", "pm-listen-speed", "pm-listen-sleep", "pm-toast"];
     for (var i = 0; i < ids.length; i++) els[ids[i]] = $(ids[i]);
   }
 
@@ -285,23 +323,56 @@
     show(els["pm-step"], false);
     show(els["pm-done"], false);
     show(els["pm-listen-screen"], false);
+    show(els["pm-settings"], false);
     show(els["pm-home"], true);
     if (!data) return;
     var n = buildSession(null);
     var level = n.queue.length ? n.queue[0].item.level : "A1";
-    var done = 0, total = 0;
-    Object.keys(progress.lessons || {}).forEach(function (k) {
-      done++;
-      total = Math.max(total, progress.lessons[k].acc || 0);
-    });
+    var stats = dailyStats();
     text(els["pm-kicker"], "BÀI " + (n.lessonIndex + 1) + " · " + level);
     text(els["pm-title"], "12 từ và câu hôm nay");
     var reviewCount = n.queue.filter(function (q) { return q.review; }).length;
     text(els["pm-home-sub"], "Nghe tiếng Việt, tự nói, rồi nghe đáp án."
-      + (reviewCount ? " Kèm " + reviewCount + " câu cũ cần ôn." : ""));
-    show(els["pm-progress-wrap"], done > 0);
-    width(els["pm-progress-bar"], Math.min(100, done * 6));
+      + (reviewCount ? " Kèm " + reviewCount + " mục cũ cần ôn." : ""));
+    text(els["pm-today"], "Hôm nay: " + Math.min(LESSON_SIZE, stats.done) + "/" + LESSON_SIZE);
+    text(els["pm-streak"], "Chuỗi " + stats.streak + " ngày");
+    width(els["pm-progress-bar"], Math.min(100, Math.round(stats.done / LESSON_SIZE * 100)));
     if (els["pm-start"]) els["pm-start"].textContent = "Bắt đầu bài " + (n.lessonIndex + 1) + " →";
+  }
+
+  function syncSettings() {
+    if (els["pm-speed"]) els["pm-speed"].value = String(practiceSpeed());
+    if (els["pm-theme"]) els["pm-theme"].value = prefGet("dict_pimsleur_theme", "auto");
+    if (els["pm-mic-toggle"]) els["pm-mic-toggle"].checked = micEnabled();
+  }
+  function openSettings() {
+    clearTimers();
+    show(els["pm-home"], false);
+    show(els["pm-step"], false);
+    show(els["pm-done"], false);
+    show(els["pm-listen-screen"], false);
+    show(els["pm-settings"], true);
+    syncSettings();
+  }
+  function closeSettings() {
+    show(els["pm-settings"], false);
+    renderHome();
+  }
+  var resetArmed = 0;
+  function resetProgress() {
+    var now = Date.now();
+    if (now - resetArmed > 3000) {
+      resetArmed = now;
+      if (els["pm-reset"]) els["pm-reset"].textContent = "Chắc chắn? Bấm lần nữa";
+      return;
+    }
+    resetArmed = 0;
+    progress = blankProgress();
+    progress.safetySeen = true;
+    writeProgress();
+    if (els["pm-reset"]) els["pm-reset"].textContent = "Đặt lại tiến độ";
+    toast("Đã đặt lại tiến độ.");
+    closeSettings();
   }
 
   function startSession() {
@@ -332,13 +403,14 @@
       : "Đừng nhìn đáp án. Tự nói câu này trước.");
     text(els["pm-mic-note"], "");
     if (els["pm-mic"]) els["pm-mic"].textContent = "🎤 Nói thử";
+    show(els["pm-mic"], micEnabled());
     show(els["pm-cue-wrap"], true);
     show(els["pm-silence"], false);
     show(els["pm-answer"], false);
     show(els["pm-continue"], false);
     show(els["pm-grade"], true);
     if (window.TTS && window.TTS.cancel) { try { window.TTS.cancel(); } catch (e) {} }
-    speakThen(stageCue(q), "vi", null, enterSilence, 2400);
+    speakThen(stageCue(q), "vi", practiceSpeed(), enterSilence, 2400);
   }
   function enterSilence() {
     if (!session || !isActive()) return;
@@ -374,7 +446,7 @@
     show(els["pm-answer"], true);
     var q = current();
     if (!q) return;
-    speak(stageAnswer(q), "en", null);
+    speak(stageAnswer(q), "en", practiceSpeed());
     var isWord = session.stage === 0;
     show(els["pm-grade"], !isWord);
     show(els["pm-continue"], isWord);
@@ -456,6 +528,7 @@
       : "Nghe được: “" + transcript + "”. Tự đánh giá sau khi xem đáp án.");
   }
   function toggleMic() {
+    if (!micEnabled()) return;
     if (!window.MicAsr || !window.MicAsr.supported) {
       text(els["pm-mic-note"], "Máy không hỗ trợ mic. Tự nói rồi bấm “Xem đáp án”.");
       return;
@@ -510,6 +583,10 @@
     var v = els["pm-listen-speed"] ? parseFloat(els["pm-listen-speed"].value) : 1;
     listening.speed = isFinite(v) && v > 0 ? v : 1;
   }
+  function sleepMinutes() {
+    var v = els["pm-listen-sleep"] ? parseInt(els["pm-listen-sleep"].value, 10) : 0;
+    return isFinite(v) && v > 0 ? v : 0;
+  }
   function renderListen() {
     var list = listenList();
     if (!list.length) return;
@@ -537,6 +614,10 @@
     var list = listenList();
     if (!list.length) return;
     listening.playing = true;
+    if (!nativeAudioAvailable() && !listening.sleepAt) {
+      var mins = sleepMinutes();
+      listening.sleepAt = mins ? Date.now() + mins * 60000 : 0;
+    }
     renderListen();
     if (nativeAudioAvailable()) {
       if (listening.nativeStarted) {
@@ -558,7 +639,7 @@
           speed: listening.speed, repeatMode: "all", includeDrills: false,
           preferOffline: false
         },
-        sleepMinutes: 0
+        sleepMinutes: sleepMinutes()
       }).catch(function () {
         listening.nativeStarted = false;
         webListenStep();
@@ -583,6 +664,7 @@
     }
     listening.nativeStarted = false;
     listening.index = 0;
+    listening.sleepAt = 0;
     text(els["pm-listen-status"], "");
   }
   function listenToggle() {
@@ -627,6 +709,12 @@
     ];
     (function run(i) {
       if (!listening.playing || token !== listening.token) return;
+      if (listening.sleepAt && Date.now() >= listening.sleepAt) {
+        listening.sleepAt = 0;
+        listenPause();
+        toast("Đã hẹn giờ tắt.");
+        return;
+      }
       if (i >= steps.length) {
         listening.index = (idx + 1) % list.length;
         webListenStep();
@@ -668,8 +756,24 @@
     click("pm-continue", continueStage);
     click("pm-slow", function () {
       var q = current();
-      if (q) speak(stageAnswer(q), "en", 0.75);
+      if (q) speak(stageAnswer(q), "en", practiceSpeed() * 0.75);
     });
+    click("pm-retry", function () { boot(); });
+    click("pm-settings-open", openSettings);
+    click("pm-settings-close", closeSettings);
+    click("pm-reset", resetProgress);
+    function bindPref(id, key, evt) {
+      var el = els[id];
+      if (!el || !el.addEventListener) return;
+      el.addEventListener(evt || "change", function () {
+        if (id === "pm-speed") prefSet("dict_pimsleur_speed", el.value);
+        else if (id === "pm-theme") { prefSet("dict_pimsleur_theme", el.value); applyTheme(el.value); }
+        else if (id === "pm-mic-toggle") prefSet("dict_pimsleur_mic", el.checked ? "1" : "0");
+      });
+    }
+    bindPref("pm-speed", "speed");
+    bindPref("pm-theme", "theme");
+    bindPref("pm-mic-toggle", "mic", "change");
     click("pm-right", function () { grade(true); });
     click("pm-wrong", function () { grade(false); });
     click("pm-listen", openListen);
@@ -687,6 +791,12 @@
         if (listening.nativeStarted && nativeAudioAvailable() && window.TTS.audio.updateConfig) {
           try { window.TTS.audio.updateConfig({ speed: listening.speed }); } catch (e) {}
         }
+      });
+    }
+    if (els["pm-listen-sleep"] && els["pm-listen-sleep"].addEventListener) {
+      els["pm-listen-sleep"].addEventListener("change", function () {
+        var mins = sleepMinutes();
+        listening.sleepAt = mins ? Date.now() + mins * 60000 : 0;
       });
     }
     if (window.TTS && window.TTS.audio && window.TTS.audio.onState) {
@@ -716,6 +826,10 @@
         if (e && e.stopImmediatePropagation) e.stopImmediatePropagation();
         if (e && e.preventDefault) e.preventDefault();
         clearTimers();
+        if (els["pm-settings"] && !els["pm-settings"].classList.contains("hidden")) {
+          closeSettings();
+          return;
+        }
         if (els["pm-listen-screen"] && !els["pm-listen-screen"].classList.contains("hidden")) {
           listenStop();
           show(els["pm-listen-screen"], false);
@@ -740,8 +854,10 @@
 
   // ------------------------------------------------------------------ boot
   function boot() {
+    applyTheme(prefGet("dict_pimsleur_theme", "auto"));
     show(els["pm-loading"], true);
     show(els["pm-error"], false);
+    show(els["pm-retry"], false);
     show(els["pm-home"], false);
     return loadData().then(function () {
       return readProgress();
@@ -753,6 +869,7 @@
     }).catch(function (err) {
       show(els["pm-loading"], false);
       show(els["pm-error"], true);
+      show(els["pm-retry"], true);
       text(els["pm-error"], "Không tải được kho câu: " + (err && err.message ? err.message : err));
     });
   }

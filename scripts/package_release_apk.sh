@@ -50,7 +50,8 @@ Self-contained offline language learning app (no server, no account). One simple
 ## What's inside this build
 - Word dataset: ${DATA_INFO}
 - **Single-mode Pimsleur app**: 12 mục/ngày, mỗi mục **từ → câu**: nghe tiếng Việt → tự nói 3-4s → đáp án tiếng Anh → nhắc lại chậm → tự chấm
-- **🎧 Nghe bài này**: nghe thụ động cả bài (chạy nền khi tắt màn hình trên Android), play/pause, câu trước/sau, tốc độ
+- **🎧 Nghe bài này**: nghe thụ động cả bài (chạy nền khi tắt màn hình trên Android), play/pause, câu trước/sau, tốc độ, hẹn giờ tắt
+- Thống kê hôm nay + chuỗi ngày; cài đặt tốc độ đọc, giao diện sáng/tối, mic, đặt lại tiến độ
 - Ôn 1/3/7 ngày, trộn câu cũ vào bài mới; mở bài khi đúng ≥80%; không cần bàn phím trong luồng học
 - Natural bilingual examples (lang/vi.json + lang/en.json); drills.json fallback
 - On-device microphone speech check (Android SpeechRecognizer + Web Speech fallback) — RECORD_AUDIO permission; audio is never uploaded
