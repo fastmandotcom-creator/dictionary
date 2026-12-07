@@ -121,7 +121,7 @@
       "pm-step", "pm-counter", "pm-quit", "pm-stage", "pm-cue-wrap", "pm-cue",
       "pm-cue-play", "pm-silence", "pm-count", "pm-silence-hint", "pm-mic",
       "pm-mic-note", "pm-mic-input", "pm-reveal", "pm-answer", "pm-answer-text",
-      "pm-slow", "pm-continue", "pm-grade", "pm-right", "pm-wrong",
+      "pm-slow", "pm-continue", "pm-grade", "pm-right", "pm-hard", "pm-wrong",
       "pm-done", "pm-done-title", "pm-done-sub",
       "pm-score-num", "pm-next", "pm-again", "pm-home-btn",
       "pm-listen-screen", "pm-listen-counter", "pm-listen-close", "pm-listen-word",
@@ -141,6 +141,7 @@
     p.safetySeen = !!raw.safetySeen;
     if (raw.lessons && typeof raw.lessons === "object") p.lessons = raw.lessons;
     if (raw.items && typeof raw.items === "object") p.items = raw.items;
+    if (raw.resume && typeof raw.resume === "object") p.resume = raw.resume;
     return p;
   }
   function readProgress() {
@@ -215,7 +216,9 @@
         });
       }
       if (!pool.length) throw new Error("Không có câu song ngữ trong kho dữ liệu");
-      data = { concepts: concepts, pool: pool };
+      var byId = {};
+      for (var k = 0; k < pool.length; k++) byId[pool[k].id] = pool[k];
+      data = { concepts: concepts, pool: pool, byId: byId };
     });
   }
 
@@ -349,7 +352,10 @@
     text(els["pm-today"], "Hôm nay: " + Math.min(LESSON_SIZE, stats.done) + "/" + LESSON_SIZE);
     text(els["pm-streak"], "Chuỗi " + stats.streak + " ngày");
     width(els["pm-progress-bar"], Math.min(100, Math.round(stats.done / LESSON_SIZE * 100)));
-    if (els["pm-start"]) els["pm-start"].textContent = "Bắt đầu bài " + (n.lessonIndex + 1) + " →";
+    var resume = progress.resume && progress.resume.lessonIndex === n.lessonIndex ? progress.resume : null;
+    if (els["pm-start"]) els["pm-start"].textContent = resume
+      ? "Học tiếp bài " + (n.lessonIndex + 1) + " (mục " + Math.min(resume.pos + 1, resume.queue.length) + "/" + resume.queue.length + ") →"
+      : "Bắt đầu bài " + (n.lessonIndex + 1) + " →";
   }
 
   function syncSettings() {
@@ -390,12 +396,41 @@
   function startSession() {
     if (!data) return;
     clearTimers();
-    session.stage = 0;
+    resumeSession();
     session.phase = "cue";
     show(els["pm-home"], false);
     show(els["pm-done"], false);
     show(els["pm-step"], true);
     renderStep();
+  }
+  function resumeSession() {
+    var r = progress.resume;
+    if (!r || !session || r.lessonIndex !== session.lessonIndex || !Array.isArray(r.queue)) return false;
+    var rebuilt = [];
+    for (var i = 0; i < r.queue.length; i++) {
+      var it = data.byId[r.queue[i].id];
+      if (!it) return false;
+      rebuilt.push({ item: it, review: !!r.queue[i].review, retry: !!r.queue[i].retry });
+    }
+    if (!rebuilt.length || r.pos >= rebuilt.length) return false;
+    session.queue = rebuilt;
+    session.pos = Math.max(0, r.pos);
+    session.stage = r.stage ? 1 : 0;
+    session.results = r.results && typeof r.results === "object" ? r.results : {};
+    return true;
+  }
+  function saveResume() {
+    if (!session || session.phase === "done") return;
+    progress.resume = {
+      lessonIndex: session.lessonIndex,
+      pos: session.pos,
+      stage: session.stage,
+      results: session.results,
+      queue: session.queue.map(function (e) {
+        return { id: e.item.id, review: !!e.review, retry: !!e.retry };
+      })
+    };
+    writeProgress();
   }
   function renderStep() {
     var q = current();
@@ -459,7 +494,17 @@
     show(els["pm-answer"], true);
     var q = current();
     if (!q) return;
-    speak(stageAnswer(q), "en", practiceSpeed());
+    var spokenId = q.item.id, spokenStage = session.stage;
+    // Say the answer twice (second time slower), like a Pimsleur prompt.
+    speak(stageAnswer(q), "en", practiceSpeed()).then(function (ok) {
+      if (!ok) return;
+      later(function () {
+        if (!session || session.phase !== "answer") return;
+        var c = current();
+        if (!c || c.item.id !== spokenId || session.stage !== spokenStage) return;
+        speak(stageAnswer(c), "en", practiceSpeed() * 0.75);
+      }, 650);
+    });
     var isWord = session.stage === 0;
     show(els["pm-grade"], !isWord);
     show(els["pm-continue"], isWord);
@@ -468,27 +513,32 @@
   function continueStage() {
     if (!session || session.phase !== "answer" || session.stage !== 0) return;
     session.stage = 1;
+    saveResume();
     renderStep();
   }
-  function grade(ok) {
+  function grade(kind) {
     if (!session || session.phase !== "answer" || session.stage !== 1) return;
     var q = current();
     if (!q) return;
+    var ok = kind !== "again";
     var id = q.item.id;
     var first = !Object.prototype.hasOwnProperty.call(session.results, id);
     if (first) {
-      session.results[id] = !!ok;
+      session.results[id] = ok;
       // Expanding intervals with an ease factor (SM-2 style, capped at 180
-      // days). The old 7-day cap meant every old item stayed in the queue
-      // forever.
+      // days). "Gần đúng" keeps the item alive but barely grows the gap.
       var prev = progress.items[id] || null;
       var ease = prev && prev.ease ? prev.ease : 2.3;
       var reps = prev && prev.reps ? prev.reps : 0;
       var interval;
-      if (!ok) {
+      if (kind === "again") {
         interval = 1;
         reps = 0;
         ease = Math.max(1.3, ease - 0.2);
+      } else if (kind === "hard") {
+        reps += 1;
+        interval = Math.max(1, Math.min(60, Math.round((prev && prev.interval ? prev.interval : 2) * 1.2)));
+        ease = Math.max(1.3, ease - 0.05);
       } else {
         reps += 1;
         interval = reps === 1 ? 1
@@ -496,22 +546,22 @@
         ease = Math.min(2.8, ease + 0.05);
       }
       progress.items[id] = {
-        correct: !!ok, interval: interval, reps: reps, ease: ease,
+        correct: ok, interval: interval, reps: reps, ease: ease,
         due: isoAfter(interval), last: todayISO()
       };
-      writeProgress();
       // Re-ask a missed item once at the end of the same session; retries
       // never change the 80% score.
-      if (!ok) session.queue.push({ item: q.item, review: q.review, retry: true });
+      if (kind === "again") session.queue.push({ item: q.item, review: q.review, retry: true });
     }
     session.pos++;
     session.stage = 0;
     if (session.pos >= session.queue.length) finish();
-    else renderStep();
+    else { saveResume(); renderStep(); }
   }
   function finish() {
     clearTimers();
     session.phase = "done";
+    delete progress.resume;
     show(els["pm-step"], false);
     show(els["pm-done"], true);
     var correct = 0, total = 0;
@@ -775,7 +825,7 @@
       show(els["pm-safety"], false);
     });
     click("pm-start", startSession);
-    click("pm-quit", function () { clearTimers(); renderHome(); });
+    click("pm-quit", function () { saveResume(); clearTimers(); renderHome(); });
     click("pm-cue-play", function () {
       var q = current();
       if (q) speak(stageCue(q), "vi", null);
@@ -803,8 +853,9 @@
     bindPref("pm-speed", "speed");
     bindPref("pm-theme", "theme");
     bindPref("pm-mic-toggle", "mic", "change");
-    click("pm-right", function () { grade(true); });
-    click("pm-wrong", function () { grade(false); });
+    click("pm-right", function () { grade("good"); });
+    click("pm-hard", function () { grade("hard"); });
+    click("pm-wrong", function () { grade("again"); });
     click("pm-listen", openListen);
     click("pm-listen-close", function () {
       listenStop();
@@ -866,6 +917,7 @@
           return;
         }
         if (session && session.phase !== "home" && session.phase !== "done") {
+          saveResume();
           renderHome();
           return;
         }

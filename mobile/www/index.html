@@ -705,8 +705,10 @@
     .pm-answer-text { font-size: 1.65rem; line-height: 1.35; font-weight: 700; margin: 0.75rem 0 1.1rem; }
     .pm-grade { display: flex; gap: 0.7rem; margin-top: 1.2rem; }
     .pm-grade-btn { flex: 1; min-height: 3.2rem; border-radius: 0.9rem; color: #fff; font-weight: 800; }
+    .pm-grade-btn { font-size: 0.9rem; }
     .pm-grade-btn.good { background: var(--good); color: var(--good-fg); }
     .pm-grade-btn.bad { background: var(--bad); color: var(--bad-fg); }
+    .pm-grade-btn.warn { background: var(--warn); color: var(--warn-fg); }
     .pm-score { font-size: 3.6rem; font-weight: 800; color: var(--accent); line-height: 1; margin: 0.8rem 0 1.4rem; }
     .pm-score-total { font-size: 1.4rem; color: var(--sub); }
     .pm-foot { max-width: 34rem; width: 100%; margin: 1rem auto 0; text-align: center;
@@ -816,7 +818,8 @@
           <button id="pm-slow" class="pm-secondary" type="button">🐢 Nhắc lại chậm</button>
           <button id="pm-continue" class="pm-primary hidden" type="button">Câu ví dụ tiếp →</button>
           <div id="pm-grade" class="pm-grade">
-            <button id="pm-wrong" class="pm-grade-btn bad" type="button">Chưa nói được</button>
+            <button id="pm-wrong" class="pm-grade-btn bad" type="button">Chưa được</button>
+            <button id="pm-hard" class="pm-grade-btn warn" type="button">Gần đúng</button>
             <button id="pm-right" class="pm-grade-btn good" type="button">Nói được ✓</button>
           </div>
         </div>

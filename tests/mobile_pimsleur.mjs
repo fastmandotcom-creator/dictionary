@@ -50,7 +50,7 @@ const IDS = [
   'pm-step', 'pm-counter', 'pm-quit', 'pm-stage', 'pm-cue-wrap', 'pm-cue', 'pm-cue-play',
   'pm-silence', 'pm-count', 'pm-silence-hint', 'pm-mic',
   'pm-mic-note', 'pm-mic-input', 'pm-reveal', 'pm-answer', 'pm-answer-text',
-  'pm-slow', 'pm-continue', 'pm-grade', 'pm-right', 'pm-wrong',
+  'pm-slow', 'pm-continue', 'pm-grade', 'pm-right', 'pm-hard', 'pm-wrong',
   'pm-done', 'pm-done-title', 'pm-done-sub',
   'pm-score-num', 'pm-next', 'pm-again', 'pm-home-btn',
   'pm-listen-screen', 'pm-listen-counter', 'pm-listen-close', 'pm-listen-word',
@@ -182,12 +182,24 @@ async function main() {
   assert.strictEqual(p2.unlocked, 1, 'lesson 3 stays locked below 80%');
   console.log('OK  75% -> 80% gate keeps lesson locked');
 
-  // 5) single-mode app: no legacy UI to fall back to
+  // 5) resume: quitting mid-lesson remembers the position
+  els['pm-again'].dispatch('click');
+  await wait(20);
+  await finishItem(true);
+  await finishItem(true);
+  els['pm-quit'].dispatch('click');
+  assert.ok(els['pm-start'].textContent.includes('Học tiếp'), 'resume label: ' + els['pm-start'].textContent);
+  els['pm-start'].dispatch('click');
+  await wait(20);
+  assert.ok(els['pm-counter'].textContent.startsWith('3 /'), 'resumed at item 3: ' + els['pm-counter'].textContent);
+  console.log('OK  resume mid-lesson');
+
+  // 6) single-mode app: no legacy UI to fall back to
   assert.ok(body.classList.contains('pimsleur-mode'), 'still in single Pimsleur mode');
   assert.strictEqual(doc.querySelector('#bottom-nav'), null, 'no legacy bottom nav');
   console.log('OK  single-mode app, no legacy switch');
 
-  // 6) home stats + settings + sleep timer wiring
+  // 7) home stats + settings + sleep timer wiring
   assert.ok(/Hôm nay: \d+\/12/.test(els['pm-today'].textContent), 'today progress: ' + els['pm-today'].textContent);
   assert.ok(/Chuỗi \d+ ngày/.test(els['pm-streak'].textContent), 'streak: ' + els['pm-streak'].textContent);
   els['pm-settings-open'].dispatch('click');
