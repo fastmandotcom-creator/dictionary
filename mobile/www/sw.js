@@ -9,7 +9,7 @@
  * Registered in index.html:
  *   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
  */
-const CACHE = 'dict-learn-v27'; // v27: base + target language selectors
+const CACHE = 'dict-learn-v28'; // v28: in-app update check is back
 
 // Core app shell (always cached; revalidated on each navigate)
 const SHELL = [
@@ -18,6 +18,7 @@ const SHELL = [
   'srs-store.js',
   'asr-mobile.js',
   'tts.js',
+  'update.js',
   'pimsleur.js',
   'manifest.json',
   'version.json',

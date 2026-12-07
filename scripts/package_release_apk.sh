@@ -17,6 +17,7 @@ if [ ! -f "$APK" ]; then
   exit 1
 fi
 VERSION=$(grep -o 'versionName "[0-9.]*"' mobile/android/app/build.gradle | head -1 | sed 's/versionName "//;s/"//')
+VCODE=$(grep -o 'versionCode [0-9]*' mobile/android/app/build.gradle | head -1 | awk '{print $2}')
 DIST="dist"
 mkdir -p "$DIST"
 
@@ -30,6 +31,21 @@ else
   SHASUM="$(shasum -a 256 "$OUT" | awk '{print $1}')"
 fi
 echo "${SHASUM}  $(basename "$OUT")" > "$OUT.sha256"
+
+# update-info.json: what the in-app updater reads first (no GitHub API rate
+# limit). Attach it to the release so /releases/latest/download/ resolves it.
+SIZE=$(stat -f%z "$OUT" 2>/dev/null || stat -c%s "$OUT")
+cat > "$DIST/update-info.json" <<EOF
+{
+  "schema": 1,
+  "version": "${VERSION}",
+  "version_code": ${VCODE:-0},
+  "minimum_safe_version_code": 0,
+  "apk": "$(basename "$OUT")",
+  "sha256": "${SHASUM}",
+  "size": ${SIZE}
+}
+EOF
 
 # Data snapshot embedded in this build (for release notes transparency).
 DATA_INFO="$(/opt/homebrew/bin/python3.11 - <<'EOF' 2>/dev/null || echo "unknown"
@@ -53,6 +69,7 @@ Self-contained offline language learning app (no server, no account). One simple
 - **🎧 Nghe bài này**: nghe thụ động cả bài (chạy nền khi tắt màn hình trên Android), play/pause, câu trước/sau, tốc độ, hẹn giờ tắt
 - **Chọn cặp ngôn ngữ** gốc/học trong Cài đặt (35 ngôn ngữ); tiến độ riêng từng cặp
 - Chấm 3 mức (Chưa được / Gần đúng / Nói được), **học tiếp giữa bài**, bỏ qua mục đã biết
+- **Tự động phát hiện bản mới** + cài đè ngay trong app (update-info.json, kiểm tra SHA-256)
 - Thống kê hôm nay + chuỗi ngày; cài đặt tốc độ đọc, giao diện sáng/tối, mic, đặt lại tiến độ
 - Ôn 1/3/7/16… tối đa 180 ngày, trộn câu cũ vào bài mới; mở bài khi đúng ≥80%; không cần bàn phím trong luồng học
 - Natural bilingual examples (lang/<base>.json + lang/<target>.json); không tải drills.json 22 MB khi mở

@@ -19,6 +19,7 @@ Mỗi mục có **2 tầng: từ → câu**.
 `lang/<target>.json` (câu tự nhiên, ngắn gọn). Ứng dụng không tải `drills.json`
 (22 MB) khi khởi động; file vẫn giữ cho pipeline/legacy test. Câu cũ ôn sau 1/3/7 ngày được trộn vào bài mới. Nút **🎧 Nghe bài này**
 phát lại cùng bộ bài ở chế độ thụ động (Android chạy nền qua `AudioLearningService`).
+App tự kiểm tra bản mới qua `update-info.json` và cài đè trong app (kiểm tra SHA-256) hoặc mở trang tải khi không có plugin native.
 Bài sau chỉ mở khi đúng ≥80% bài trước. Cả **ngôn ngữ gốc và ngôn ngữ học**
 đều chọn được trong Cài đặt (35 ngôn ngữ có trong data; mặc định vi → en).
 Tiến độ lưu riêng theo cặp ngôn ngữ trong IndexedDB, khoá

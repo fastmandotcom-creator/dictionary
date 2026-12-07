@@ -647,7 +647,6 @@
     body.pimsleur-mode #top,
     body.pimsleur-mode #app,
     body.pimsleur-mode #bottom-nav,
-    body.pimsleur-mode #toast,
     body.pimsleur-mode #back-hint,
     body.pimsleur-mode .audio-mini { display: none !important; }
     body:not(.pimsleur-mode) #pimsleur-screen { display: none !important; }
@@ -728,6 +727,9 @@
     #pm-listen-screen .pm-secondary { flex: 1; }
     .pm-listen-line { font-size: 1.15rem; line-height: 1.45; font-weight: 600;
       min-height: 3.4rem; margin: 0.15rem 0 0.9rem; color: var(--text); }
+    .pm-verline { color: var(--sub); font-size: 0.8rem; margin-top: 0.15rem; }
+    #pm-settings .pm-row #checkupd { margin: 0; text-decoration: none; }
+    .update-banner { margin-bottom: 0.9rem; }
     #pm-toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(1rem + env(safe-area-inset-bottom));
       z-index: 10001; background: var(--text); color: var(--bg); padding: 0.6rem 1rem;
       border-radius: 0.8rem; font-size: 0.88rem; max-width: 90vw; text-align: center; }
@@ -753,6 +755,7 @@
     </div>
 
     <div class="pm-body">
+      <div id="update-banner" class="update-banner hidden"></div>
       <div id="pm-loading" class="pm-loading">Đang chuẩn bị 12 mục hôm nay…</div>
       <div id="pm-error" class="pm-error hidden"></div>
       <button id="pm-retry" class="pm-primary hidden" type="button">Thử lại</button>
@@ -798,6 +801,13 @@
         <label class="pm-row">Mic khi học
           <input id="pm-mic-toggle" type="checkbox" checked>
         </label>
+        <label class="pm-row">Tự động cập nhật
+          <input type="checkbox" id="autoupd" checked>
+        </label>
+        <div class="pm-row">
+          <div>Phiên bản<div id="verline" class="pm-verline">…</div></div>
+          <button id="checkupd" class="pm-link" type="button">Kiểm tra</button>
+        </div>
         <button id="pm-reset" class="pm-link" type="button">Đặt lại tiến độ</button>
       </div>
 
@@ -882,11 +892,13 @@
   </section>
 
   <div id="pm-toast" class="hidden" role="status" aria-live="polite"></div>
+  <div id="toast" class="hidden" role="status" aria-live="polite"></div>
 
   <script src="cap-bridge.js"></script>
   <script src="srs-store.js"></script>
   <script src="asr-mobile.js"></script>
   <script src="tts.js"></script>
+  <script src="update.js"></script>
   <script src="pimsleur.js"></script>
 </body>
 </html>
