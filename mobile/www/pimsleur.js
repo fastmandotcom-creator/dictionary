@@ -544,17 +544,21 @@
         return;
       }
       listening.nativeStarted = true;
-      window.TTS.audio.ensureNotificationPermission().then(function () {
-        return window.TTS.audio.startQueue({
-          tracks: list.map(trackOf),
-          startIndex: listening.index,
-          config: {
-            preset: "deep", order: "base_first", targetRepeat: 2,
-            speed: listening.speed, repeatMode: "all", includeDrills: false,
-            preferOffline: false
-          },
-          sleepMinutes: 0
-        });
+      // Ask for the notification permission in the background: on Android 13+
+      // the native request can stay pending while a dialog is open, which used
+      // to block the audio queue from ever starting.
+      if (window.TTS.audio.ensureNotificationPermission) {
+        try { window.TTS.audio.ensureNotificationPermission(); } catch (e) {}
+      }
+      window.TTS.audio.startQueue({
+        tracks: list.map(trackOf),
+        startIndex: listening.index,
+        config: {
+          preset: "deep", order: "base_first", targetRepeat: 2,
+          speed: listening.speed, repeatMode: "all", includeDrills: false,
+          preferOffline: false
+        },
+        sleepMinutes: 0
       }).catch(function () {
         listening.nativeStarted = false;
         webListenStep();

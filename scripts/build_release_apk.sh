@@ -68,9 +68,11 @@ cd android
 GRADLE_BIN=""
 for cand in \
   "$HOME/.gradle/wrapper/dists/gradle-8.14.3-all"/*/gradle-8.14.3/bin/gradle \
-  "/usr/local/bin/gradle" "gradle"; do
-  if [ -x "$cand" ] || command -v "$cand" >/dev/null 2>&1; then GRADLE_BIN="$cand"; break; fi
+  "/usr/local/bin/gradle"; do
+  # -f is required: [ -x dir ] is true, which used to pick the gradle/ wrapper dir.
+  if [ -f "$cand" ] && [ -x "$cand" ]; then GRADLE_BIN="$cand"; break; fi
 done
+if [ -z "$GRADLE_BIN" ] && command -v gradle >/dev/null 2>&1; then GRADLE_BIN="gradle"; fi
 if [ -n "$GRADLE_BIN" ]; then
   echo "using gradle: $GRADLE_BIN"
   "$GRADLE_BIN" :app:assembleRelease --offline --no-daemon --stacktrace
