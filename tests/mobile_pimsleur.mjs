@@ -165,6 +165,9 @@ async function main() {
   assert.ok(!els['pm-grade'].classList.contains('hidden'), 'grade shown at sentence stage');
   els['pm-right'].dispatch('click');
   assert.ok(els['pm-counter'].textContent.startsWith('2 /'), 'advanced to item 2');
+  els['pm-settings-open'].dispatch('click');
+  els['pm-settings-close'].dispatch('click');
+  assert.ok(!els['pm-step'].classList.contains('hidden'), 'settings returns to the lesson');
   for (let i = 2; i <= 12; i++) await finishItem(true);
   assert.ok(!els['pm-done'].classList.contains('hidden'), 'summary visible');
   assert.strictEqual(els['pm-score-num'].textContent, '100', '100% accuracy');
@@ -211,8 +214,13 @@ async function main() {
   els['pm-listen'].dispatch('click');
   assert.strictEqual(els['pm-listen-line'].textContent, firstListen.wv, 'listening line = spoken VI word');
   assert.ok(els['pm-listen-role'].textContent.includes('Nghĩa'), 'role label shown');
+  // settings must return to the listening screen, not to home
+  els['pm-settings-open'].dispatch('click');
+  assert.ok(!els['pm-settings'].classList.contains('hidden'), 'settings open from listening');
+  els['pm-settings-close'].dispatch('click');
+  assert.ok(!els['pm-listen-screen'].classList.contains('hidden'), 'back to listening after settings');
   els['pm-listen-close'].dispatch('click');
-  console.log('OK  listening shows the current line');
+  console.log('OK  listening shows the current line + settings returns to it');
 
   // 8) single-mode app: no legacy UI to fall back to
   assert.ok(body.classList.contains('pimsleur-mode'), 'still in single Pimsleur mode');

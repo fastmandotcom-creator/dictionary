@@ -388,7 +388,16 @@
     if (els["pm-theme"]) els["pm-theme"].value = prefGet("dict_pimsleur_theme", "auto");
     if (els["pm-mic-toggle"]) els["pm-mic-toggle"].checked = micEnabled();
   }
+  var settingsReturn = null;
+  var settingsWasPlaying = false;
+  function visible(el) { return !!el && !el.classList.contains("hidden"); }
   function openSettings() {
+    var listenOpen = visible(els["pm-listen-screen"]);
+    var stepOpen = visible(els["pm-step"]);
+    var doneOpen = visible(els["pm-done"]);
+    settingsReturn = listenOpen ? "listen" : stepOpen ? "step" : doneOpen ? "done" : "home";
+    settingsWasPlaying = listenOpen && listening.playing;
+    if (listenOpen) listenPause();
     clearTimers();
     show(els["pm-home"], false);
     show(els["pm-step"], false);
@@ -399,7 +408,22 @@
   }
   function closeSettings() {
     show(els["pm-settings"], false);
-    renderHome();
+    var back = settingsReturn;
+    var resumeAudio = settingsWasPlaying;
+    settingsReturn = null;
+    settingsWasPlaying = false;
+    if (back === "listen") {
+      show(els["pm-listen-screen"], true);
+      renderListen();
+      if (resumeAudio) listenPlay();
+    } else if (back === "step" && session && session.phase !== "done") {
+      show(els["pm-step"], true);
+      renderStep();
+    } else if (back === "done") {
+      show(els["pm-done"], true);
+    } else {
+      renderHome();
+    }
   }
   var resetArmed = 0;
   function resetProgress() {
