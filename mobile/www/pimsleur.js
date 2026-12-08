@@ -133,6 +133,7 @@
     var ids = ["pimsleur-screen", "pm-safety", "pm-safety-ok", "pm-sound",
       "pm-loading", "pm-error", "pm-retry", "pm-home", "pm-kicker", "pm-title", "pm-home-sub",
       "pm-progress-wrap", "pm-progress-bar", "pm-today", "pm-streak", "pm-start", "pm-listen",
+      "pm-known",
       "pm-settings", "pm-settings-open", "pm-settings-close", "pm-base", "pm-target",
       "pm-speed", "pm-theme", "pm-mic-toggle", "pm-reset",
       "pm-step", "pm-counter", "pm-quit", "pm-stage", "pm-cue-wrap", "pm-cue",
@@ -363,6 +364,10 @@
     if (els["pm-start"]) els["pm-start"].textContent = resume
       ? "Học tiếp bài " + (n.lessonIndex + 1) + " (mục " + Math.min(resume.pos + 1, resume.queue.length) + "/" + resume.queue.length + ") →"
       : "Bắt đầu bài " + (n.lessonIndex + 1) + " →";
+    if (els["pm-known"]) {
+      els["pm-known"].textContent = "Đã thuộc bài này · sang bài tiếp →";
+      show(els["pm-known"], n.lessonIndex < maxLessonIndex());
+    }
   }
 
   function fillLangSelect(sel, value) {
@@ -440,6 +445,32 @@
     if (els["pm-reset"]) els["pm-reset"].textContent = "Đặt lại tiến độ";
     toast("Đã đặt lại tiến độ.");
     closeSettings();
+  }
+
+  var knownArmed = 0;
+  function markLessonKnown() {
+    if (!session) return;
+    var now = Date.now();
+    if (now - knownArmed > 3000) {
+      knownArmed = now;
+      if (els["pm-known"]) els["pm-known"].textContent = "Chắc chắn? Bấm lần nữa";
+      return;
+    }
+    knownArmed = 0;
+    var ids = session.lessonIds.slice();
+    for (var i = 0; i < ids.length; i++) {
+      progress.items[ids[i]] = {
+        correct: true, interval: 60, reps: 3, ease: 2.5,
+        due: isoAfter(60), last: todayISO()
+      };
+    }
+    var idx = session.lessonIndex;
+    progress.lessons[idx] = { acc: 1, at: todayISO() };
+    progress.unlocked = Math.max(progress.unlocked, idx + 1);
+    if (progress.resume && progress.resume.lessonIndex === idx) delete progress.resume;
+    writeProgress();
+    toast("Đã đánh dấu thuộc bài " + (idx + 1) + " · đã mở bài tiếp.");
+    renderHome();
   }
 
   function startSession() {
@@ -916,6 +947,7 @@
       show(els["pm-safety"], false);
     });
     click("pm-start", startSession);
+    click("pm-known", markLessonKnown);
     click("pm-quit", function () { saveResume(); clearTimers(); renderHome(); });
     click("pm-cue-play", function () {
       var q = current();

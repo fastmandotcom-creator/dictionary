@@ -44,7 +44,7 @@ class El {
 const IDS = [
   'pimsleur-screen', 'pm-safety', 'pm-safety-ok', 'pm-sound',
   'pm-loading', 'pm-error', 'pm-home', 'pm-kicker', 'pm-title', 'pm-home-sub',
-  'pm-progress-wrap', 'pm-progress-bar', 'pm-today', 'pm-streak', 'pm-start', 'pm-listen',
+  'pm-progress-wrap', 'pm-progress-bar', 'pm-today', 'pm-streak', 'pm-start', 'pm-listen', 'pm-known',
   'pm-settings', 'pm-settings-open', 'pm-settings-close', 'pm-base', 'pm-target', 'pm-speed', 'pm-theme',
   'pm-mic-toggle', 'pm-reset', 'pm-retry',
   'pm-step', 'pm-counter', 'pm-quit', 'pm-stage', 'pm-cue-wrap', 'pm-cue', 'pm-cue-play',
@@ -260,6 +260,17 @@ async function main() {
   els['pm-reveal'].dispatch('click');
   assert.strictEqual(els['pm-answer-text'].textContent, ja.w[concept], 'answer still Japanese');
   console.log('OK  base language switch (vi -> en)');
+
+  // 11) 'đã thuộc bài này' unlocks the next 12 without going through them
+  els['pm-quit'].dispatch('click');
+  els['pm-known'].dispatch('click');
+  assert.ok(els['pm-known'].textContent.includes('Chắc chắn'), 'first tap arms the action');
+  els['pm-known'].dispatch('click');
+  assert.ok(els['pm-kicker'].textContent.includes('BÀI 2'), 'next lesson shown: ' + els['pm-kicker'].textContent);
+  const pKnown = await win.SrsStore.get('dict_pimsleur_v1_en_ja');
+  assert.strictEqual(pKnown.unlocked, 1, 'lesson unlocked by mark-known');
+  assert.strictEqual(pKnown.items[concept].interval, 60, 'known item scheduled 60 days');
+  console.log('OK  mark lesson known -> next lesson');
 
   console.log('\nALL PIMSLEUR MODE TESTS PASSED');
 }
