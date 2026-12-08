@@ -690,7 +690,9 @@
       font-weight: 700; }
     .pm-step-top { display: flex; justify-content: space-between; align-items: center;
       color: var(--sub); font-size: 0.85rem; margin-bottom: 1.2rem; }
-    .pm-cue { font-size: 1.7rem; line-height: 1.35; font-weight: 700; margin: 0.8rem 0 1.4rem; }
+    .pm-cue { font-size: 1.7rem; line-height: 1.35; font-weight: 700; margin: 0.6rem 0 0.4rem;
+      min-height: 6.9rem; display: flex; align-items: center; justify-content: center;
+      cursor: pointer; }
     .pm-cue.is-long { font-size: 1.45rem; }
     .pm-cue.is-xlong { font-size: 1.25rem; }
     .pm-answer-text.is-long { font-size: 1.4rem; }
@@ -700,12 +702,14 @@
       margin: 0.6rem 0 0.3rem; }
     @keyframes pm-pulse { 0%,100% { transform: scale(0.8); opacity: 0.55; }
       50% { transform: scale(1.35); opacity: 1; } }
-    .pm-count { font-size: 2.8rem; font-weight: 800; line-height: 1; color: var(--accent);
+    .pm-count-row { display: flex; align-items: center; justify-content: center; gap: 0.55rem;
+      margin: 0.3rem 0 0.2rem; }
+    .pm-count { font-size: 2.2rem; font-weight: 800; line-height: 1; color: var(--accent);
       font-variant-numeric: tabular-nums; }
+    .pm-count-unit { color: var(--sub); font-size: 0.85rem; }
     .pm-mic-note { min-height: 2.4rem; color: var(--sub); font-size: 0.85rem; margin: 0.6rem 0; }
-    .pm-answer-lbl { color: var(--good-fg); font-weight: 800; font-size: 0.75rem;
-      letter-spacing: 0.14em; text-transform: uppercase; margin-top: 1.3rem;
-      padding-top: 1rem; border-top: 1px solid var(--line); width: 100%; }
+    .pm-answer-lbl { color: var(--good-fg); font-weight: 800; font-size: 0.7rem;
+      letter-spacing: 0.14em; text-transform: uppercase; margin-top: 0.4rem; width: 100%; }
     .pm-answer-text { font-size: 1.65rem; line-height: 1.35; font-weight: 700; margin: 0.75rem 0 1.1rem; }
     .pm-grade { display: flex; gap: 0.7rem; margin-top: 1.2rem; }
     .pm-grade-btn { flex: 1; min-height: 3.2rem; border-radius: 0.9rem; color: #fff; font-weight: 800; }
@@ -733,18 +737,19 @@
     .pm-listen-line { font-size: 1.15rem; line-height: 1.45; font-weight: 600;
       min-height: 4.6rem; margin: 0.15rem 0 0.9rem; color: var(--text); }
 
-    /* Stable step layout: the cue / silence / answer phases share ONE grid
-       cell, so switching phase never moves the card or the buttons. */
-    #pm-step { min-height: 27rem; justify-content: flex-start; }
-    .pm-flow { display: grid; min-height: 21rem; width: 100%; }
-    .pm-flow > * { grid-area: 1 / 1; }
-    .pm-flow > .hidden { visibility: hidden; pointer-events: none; }
-    .pm-flow > #pm-cue-wrap.hidden { display: block !important; }
-    .pm-flow > #pm-silence.hidden { display: flex !important; }
-    .pm-flow > #pm-answer.hidden { display: block !important; }
+    /* Stable step layout: the cue always stays on top, and the two mutually
+       exclusive phases (silence / answer) share ONE grid cell below it, so
+       switching phase never moves the card or the buttons. */
+    #pm-step { min-height: 34rem; justify-content: flex-start; }
+    .pm-flow { display: grid; width: 100%; }
+    .pm-rest { display: grid; }
+    .pm-rest > * { grid-area: 1 / 1; }
+    .pm-rest > .hidden { visibility: hidden; pointer-events: none; }
+    .pm-rest > #pm-silence.hidden { display: flex !important; }
+    .pm-rest > #pm-answer.hidden { display: block !important; }
     #pm-stage { min-height: 2.6em; display: flex; align-items: center; justify-content: center; }
     .pm-actions { min-height: 5.2rem; display: flex; flex-direction: column;
-      justify-content: center; margin-top: 1.1rem; }
+      justify-content: center; margin-top: 0.9rem; }
     .pm-actions .pm-primary { margin-top: 0; }
     .pm-actions .pm-grade { margin-top: 0; }
     @media (prefers-reduced-motion: reduce) {
@@ -843,13 +848,15 @@
         <div class="pm-flow">
           <div id="pm-cue-wrap">
             <div id="pm-stage" class="pm-kicker">Nói câu này</div>
-            <div id="pm-cue" class="pm-cue" aria-live="polite"></div>
-            <button id="pm-cue-play" class="pm-secondary" type="button">🔊 Nghe lại câu hỏi</button>
+            <div id="pm-cue" class="pm-cue" aria-live="polite" role="button" tabindex="0" title="Chạm để nghe lại"></div>
           </div>
+          <div class="pm-rest">
           <div id="pm-silence" class="pm-silence hidden">
-            <div class="pm-dot"></div>
-            <div id="pm-count" class="pm-count">4</div>
-            <p id="pm-silence-hint" class="pm-sub">Đừng nhìn đáp án. Tự nói câu này trước.</p>
+            <div class="pm-count-row">
+              <span class="pm-dot"></span>
+              <span id="pm-count" class="pm-count">4</span>
+              <span class="pm-count-unit">giây · tự nói trước</span>
+            </div>
             <button id="pm-mic" class="pm-secondary" type="button">🎤 Nói thử</button>
             <input id="pm-mic-input" class="hidden" type="hidden" autocomplete="off" aria-hidden="true">
             <div id="pm-mic-note" class="pm-mic-note"></div>
@@ -858,7 +865,6 @@
           <div id="pm-answer" class="pm-answer hidden">
             <div class="pm-answer-lbl">Đáp án</div>
             <div id="pm-answer-text" class="pm-answer-text" aria-live="polite"></div>
-            <button id="pm-slow" class="pm-secondary" type="button">🐢 Nhắc lại chậm</button>
             <div class="pm-actions">
               <button id="pm-continue" class="pm-primary hidden" type="button">Câu ví dụ tiếp →</button>
               <div id="pm-grade" class="pm-grade">
@@ -868,6 +874,7 @@
               </div>
             </div>
             <button id="pm-skip" class="pm-link" type="button">Bỏ qua mục này (đã biết)</button>
+          </div>
           </div>
         </div>
       </div>

@@ -146,9 +146,9 @@
       "pm-settings", "pm-settings-open", "pm-settings-close", "pm-base", "pm-target",
       "pm-speed", "pm-theme", "pm-mic-toggle", "pm-reset",
       "pm-step", "pm-counter", "pm-quit", "pm-stage", "pm-cue-wrap", "pm-cue",
-      "pm-cue-play", "pm-silence", "pm-count", "pm-silence-hint", "pm-mic",
+      "pm-silence", "pm-count", "pm-mic",
       "pm-mic-note", "pm-mic-input", "pm-reveal", "pm-answer", "pm-answer-text",
-      "pm-slow", "pm-continue", "pm-grade", "pm-right", "pm-hard", "pm-wrong", "pm-skip",
+      "pm-continue", "pm-grade", "pm-right", "pm-hard", "pm-wrong", "pm-skip",
       "pm-done", "pm-done-title", "pm-done-sub",
       "pm-score-num", "pm-next", "pm-again", "pm-home-btn",
       "pm-listen-screen", "pm-listen-counter", "pm-listen-close", "pm-listen-word",
@@ -536,9 +536,6 @@
     text(els["pm-stage"], (isWord ? "Nói từ này bằng " : "Nói câu này bằng ") + langName);
     fitText(els["pm-cue"], stageCue(q));
     fitText(els["pm-answer-text"], stageAnswer(q));
-    text(els["pm-silence-hint"], isWord
-      ? "Đừng nhìn đáp án. Tự nói từ này trước."
-      : "Đừng nhìn đáp án. Tự nói câu này trước.");
     text(els["pm-mic-note"], "");
     if (els["pm-mic"]) els["pm-mic"].textContent = "🎤 Nói thử";
     show(els["pm-mic"], micEnabled());
@@ -958,17 +955,13 @@
     click("pm-start", startSession);
     click("pm-known", markLessonKnown);
     click("pm-quit", function () { saveResume(); clearTimers(); renderHome(); });
-    click("pm-cue-play", function () {
+    click("pm-cue", function () {
       var q = current();
-      if (q) speak(stageCue(q), "vi", null);
+      if (q) speak(stageCue(q), baseLang(), practiceSpeed());
     });
     click("pm-mic", toggleMic);
     click("pm-reveal", reveal);
     click("pm-continue", continueStage);
-    click("pm-slow", function () {
-      var q = current();
-      if (q) speak(stageAnswer(q), targetLang(), practiceSpeed() * 0.75);
-    });
     click("pm-retry", function () { boot(); });
     click("pm-settings-open", openSettings);
     click("pm-settings-close", closeSettings);
