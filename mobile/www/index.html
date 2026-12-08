@@ -672,9 +672,9 @@
       font-weight: 700; text-decoration: underline; }
     .pm-body { width: 100%; max-width: 34rem; margin: auto; flex: 1 0 auto;
       display: flex; flex-direction: column; justify-content: center; }
-    .pm-card { background: var(--card); border: 1px solid var(--line); border-radius: 1.3rem;
-      padding: 2rem 1.4rem; min-height: 22rem; display: flex; flex-direction: column;
-      justify-content: center; text-align: center; box-shadow: 0 18px 50px rgba(0,0,0,0.18); }
+    .pm-card { background: transparent; border: 0; border-radius: 0;
+      padding: 1.2rem 0.2rem; min-height: 22rem; display: flex; flex-direction: column;
+      justify-content: center; text-align: center; box-shadow: none; }
     .pm-card h1 { font-size: 1.55rem; line-height: 1.25; margin: 0.35rem 0 0.6rem; }
     .pm-kicker { color: var(--accent); font-weight: 800; font-size: 0.78rem;
       letter-spacing: 0.12em; text-transform: uppercase; }
@@ -686,7 +686,7 @@
     .pm-primary { width: 100%; min-height: 3.4rem; border-radius: 0.95rem; background: var(--accent);
       color: #fff; font-weight: 800; font-size: 1.05rem; margin-top: 0.3rem; }
     .pm-secondary { min-height: 2.9rem; padding: 0.5rem 1rem; border-radius: 0.85rem;
-      background: var(--accent-soft); color: var(--text); border: 1px solid var(--line);
+      background: var(--accent-soft); color: var(--text); border: 0;
       font-weight: 700; }
     .pm-step-top { display: flex; justify-content: space-between; align-items: center;
       color: var(--sub); font-size: 0.85rem; margin-bottom: 1.2rem; }
@@ -758,6 +758,14 @@
     .pm-verline { color: var(--sub); font-size: 0.8rem; margin-top: 0.15rem; }
     #pm-settings .pm-row #checkupd { margin: 0; text-decoration: none; }
     .update-banner { margin-bottom: 0.9rem; }
+    .pm-cue, .pm-answer-text, .pm-listen-line { max-width: 36rem; margin-left: auto; margin-right: auto; }
+    @media (min-width: 768px) {
+      .pm-head, .pm-body, .pm-foot, .pm-safety { max-width: 44rem; }
+    }
+    @media (min-width: 1280px) {
+      .pm-head, .pm-body, .pm-foot, .pm-safety { max-width: 56rem; }
+      .pm-card { padding-left: 1rem; padding-right: 1rem; }
+    }
     #pm-toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(1rem + env(safe-area-inset-bottom));
       z-index: 10001; background: var(--text); color: var(--bg); padding: 0.6rem 1rem;
       border-radius: 0.8rem; font-size: 0.88rem; max-width: 90vw; text-align: center; }

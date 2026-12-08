@@ -9,7 +9,7 @@
  * Registered in index.html:
  *   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
  */
-const CACHE = 'dict-learn-v32'; // v32: no overlapping phases, compact step
+const CACHE = 'dict-learn-v33'; // v33: borderless surface, wider layout
 
 // Core app shell (always cached; revalidated on each navigate)
 const SHELL = [
