@@ -759,6 +759,11 @@
     #pm-settings .pm-row #checkupd { margin: 0; text-decoration: none; }
     .update-banner { margin-bottom: 0.9rem; }
     .pm-cue, .pm-answer-text, .pm-listen-line { max-width: 36rem; margin-left: auto; margin-right: auto; }
+    /* On short screens the decorative footer would be clipped below the fold;
+       drop it so the whole step fits without scrolling. */
+    @media (max-height: 680px) {
+      .pm-foot { display: none; }
+    }
     @media (min-width: 768px) {
       .pm-head, .pm-body, .pm-foot, .pm-safety { max-width: 44rem; }
     }
