@@ -128,6 +128,15 @@
   function show(el, yes) { if (el) el.classList.toggle("hidden", !yes); }
   function text(el, s) { if (el) el.textContent = String(s == null ? "" : s); }
   function width(el, pct) { if (el) el.style.width = Math.max(0, Math.min(100, pct)) + "%"; }
+  // Long sentences get a smaller type size so they stay inside the reserved
+  // layout area instead of resizing the card.
+  function fitText(el, str) {
+    if (!el) return;
+    text(el, str);
+    if (!el.classList) return;
+    el.classList.toggle("is-long", str.length > 80);
+    el.classList.toggle("is-xlong", str.length > 120);
+  }
 
   function cacheEls() {
     var ids = ["pimsleur-screen", "pm-safety", "pm-safety-ok", "pm-sound",
@@ -525,8 +534,8 @@
       + (q.retry ? " · nhắc lại" : q.review ? " · ôn lại" : ""));
     var langName = langNative(targetLang());
     text(els["pm-stage"], (isWord ? "Nói từ này bằng " : "Nói câu này bằng ") + langName);
-    text(els["pm-cue"], stageCue(q));
-    text(els["pm-answer-text"], stageAnswer(q));
+    fitText(els["pm-cue"], stageCue(q));
+    fitText(els["pm-answer-text"], stageAnswer(q));
     text(els["pm-silence-hint"], isWord
       ? "Đừng nhìn đáp án. Tự nói từ này trước."
       : "Đừng nhìn đáp án. Tự nói câu này trước.");
