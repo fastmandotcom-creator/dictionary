@@ -804,6 +804,98 @@ async function batchTests() {
 
   await batchTests();
 
+  // Skip item: marks known (60 days), counts as correct in the score.
+  {
+    const { win, els } = buildSandbox();
+    await wait(80);
+    for (let i = 0; i < 150 && els['pm-home'].classList.contains('hidden'); i++) await wait(20);
+    els['pm-safety-ok'].dispatch('click');
+    els['pm-start'].dispatch('click');
+    await wait(10);
+    async function gradeCurrent(ok) {
+      await wait(5);
+      els['pm-reveal'].dispatch('click');
+      els['pm-continue'].dispatch('click');
+      await wait(5);
+      els['pm-reveal'].dispatch('click');
+      (ok ? els['pm-right'] : els['pm-wrong']).dispatch('click');
+      await wait(5);
+    }
+    const id0 = win.Pimsleur.session().queue[0].item.id;
+    els['pm-reveal'].dispatch('click');
+    els['pm-continue'].dispatch('click');
+    await wait(5);
+    els['pm-reveal'].dispatch('click');
+    els['pm-skip'].dispatch('click');
+    const rec = win.Pimsleur.progress().items[id0];
+    assert.strictEqual(rec.interval, 60, 'skip schedules 60 days');
+    assert.strictEqual(rec.reps, 3, 'skip marks it as well known');
+    assert.strictEqual(rec.ease, 2.5);
+    const d = new Date(); d.setDate(d.getDate() + 60);
+    const due60 = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    assert.strictEqual(rec.due, due60, 'skip is due in 60 days');
+    assert.strictEqual(win.Pimsleur.session().results[id0], true, 'skip counts as correct');
+    assert.ok(els['pm-counter'].textContent.startsWith('2 /'), 'skip advances');
+    for (let g = 0; g < 30 && els['pm-done'].classList.contains('hidden'); g++) {
+      const cur = win.Pimsleur.session();
+      if (!cur || !cur.queue[cur.pos]) break;
+      await gradeCurrent(true);
+    }
+    assert.strictEqual(els['pm-score-num'].textContent, '100', 'skipped item is part of the 100%');
+    console.log('OK  skip marks known (60 days) and counts as correct');
+  }
+
+  // Review item SRS: a wrong review is re-asked once, but the retry must not
+  // apply the SRS update a second time.
+  {
+    const { win, els } = buildSandbox();
+    await wait(80);
+    for (let i = 0; i < 150 && els['pm-home'].classList.contains('hidden'); i++) await wait(20);
+    els['pm-safety-ok'].dispatch('click');
+    els['pm-start'].dispatch('click');
+    await wait(10);
+    async function gradeCurrent(ok) {
+      await wait(5);
+      els['pm-reveal'].dispatch('click');
+      els['pm-continue'].dispatch('click');
+      await wait(5);
+      els['pm-reveal'].dispatch('click');
+      (ok ? els['pm-right'] : els['pm-wrong']).dispatch('click');
+      await wait(5);
+    }
+    for (let g = 0; g < 30 && els['pm-done'].classList.contains('hidden'); g++) {
+      const cur = win.Pimsleur.session();
+      if (!cur || !cur.queue[cur.pos]) break;
+      await gradeCurrent(true);
+    }
+    assert.ok(!els['pm-done'].classList.contains('hidden'), 'lesson 1 finished');
+    // Age every item so the next lesson mixes reviews in.
+    const prog = win.Pimsleur.progress();
+    Object.keys(prog.items).forEach((id) => { prog.items[id].due = '2000-01-01'; });
+    els['pm-home-btn'].dispatch('click');
+    await wait(5);
+    els['pm-start'].dispatch('click');
+    await wait(10);
+    const reviewEntry = win.Pimsleur.session().queue.find((e) => e.review);
+    assert.ok(reviewEntry, 'a review item is in the queue');
+    const reviewId = reviewEntry.item.id;
+    let afterWrong = null, afterRetry = null;
+    for (let g = 0; g < 80 && !afterRetry; g++) {
+      const s = win.Pimsleur.session();
+      const e = s && s.queue[s.pos];
+      if (!e) break;
+      const wrong = e.review && !e.retry && e.item.id === reviewId && !afterWrong;
+      await gradeCurrent(!wrong);
+      const snap = JSON.parse(JSON.stringify(win.Pimsleur.progress().items[reviewId]));
+      if (wrong) afterWrong = snap;
+      if (e.retry && e.item.id === reviewId) afterRetry = snap;
+    }
+    assert.ok(afterWrong && afterRetry, 'wrong review then retry');
+    assert.strictEqual(afterWrong.correct, false, 'wrong review recorded');
+    assert.deepStrictEqual(afterRetry, afterWrong, 'retry does not re-apply the SRS update');
+    console.log('OK  review SRS applied once (wrong + requeue retry)');
+  }
+
   console.log('\nALL PIMSLEUR MODE TESTS PASSED');
 }
 main().catch((e) => { console.error('FAIL', e); process.exit(1); });
