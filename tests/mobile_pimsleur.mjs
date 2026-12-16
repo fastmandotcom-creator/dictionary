@@ -334,6 +334,91 @@ async function batchTests() {
   console.log('OK  answer read 3x: normal 1.0, slow 0.75, slower 0.55');
 }
 
+  // 80% gate after resume + review items do not skew the new-lesson score.
+  {
+    async function gradeCurrent(win, els, ok) {
+      await wait(5);
+      els['pm-reveal'].dispatch('click');
+      els['pm-continue'].dispatch('click'); // no-op unless at the word answer
+      await wait(5);
+      els['pm-reveal'].dispatch('click');   // no-op unless still in silence
+      (ok ? els['pm-right'] : els['pm-wrong']).dispatch('click');
+      await wait(5);
+    }
+    async function driveLesson(win, els, decide) {
+      for (let guard = 0; guard < 90 && els['pm-done'].classList.contains('hidden'); guard++) {
+        const s = win.Pimsleur.session();
+        const e = s && s.queue[s.pos];
+        if (!e) break;
+        const first = !Object.prototype.hasOwnProperty.call(s.results, e.item.id);
+        await gradeCurrent(win, els, decide(e, first));
+      }
+      assert.ok(!els['pm-done'].classList.contains('hidden'), 'lesson finished');
+    }
+    async function resumedLesson() {
+      const { win, els } = buildSandbox();
+      await wait(80);
+      for (let i = 0; i < 150 && els['pm-home'].classList.contains('hidden'); i++) await wait(20);
+      els['pm-safety-ok'].dispatch('click');
+      els['pm-start'].dispatch('click');
+      await wait(10);
+      await gradeCurrent(win, els, true);   // item 1 graded
+      await wait(5);
+      els['pm-reveal'].dispatch('click');   // item 2 word answer
+      els['pm-continue'].dispatch('click'); // -> sentence stage
+      await wait(5);
+      els['pm-quit'].dispatch('click');
+      els['pm-start'].dispatch('click');    // resume
+      await wait(10);
+      assert.strictEqual(win.Pimsleur.session().stage, 1, 'resumed on the sentence stage');
+      return { win, els };
+    }
+
+    // Below 80%: 1 correct before the quit + 8 of the remaining 11 -> 9/12 = 75%.
+    {
+      const { win, els } = await resumedLesson();
+      let wrong = 0;
+      await driveLesson(win, els, (e, first) => (first && wrong++ < 3 ? false : true));
+      assert.strictEqual(els['pm-score-num'].textContent, '75', 'resumed score is first-attempt only');
+      assert.ok(els['pm-done-title'].textContent.includes('thêm một vòng'), 'gate copy after resume');
+      const p = await win.SrsStore.get('dict_pimsleur_v1_vi_en');
+      assert.strictEqual(p.unlocked, 0, 'below 80% after resume keeps the next lesson locked');
+    }
+
+    // Above 80%: 1 + 9 of 11 -> 10/12 = 83%.
+    {
+      const { win, els } = await resumedLesson();
+      let wrong = 0;
+      await driveLesson(win, els, (e, first) => (first && wrong++ < 2 ? false : true));
+      assert.strictEqual(els['pm-score-num'].textContent, '83', 'score after resume');
+      const p = await win.SrsStore.get('dict_pimsleur_v1_vi_en');
+      assert.strictEqual(p.unlocked, 1, '>=80% after resume unlocks the next lesson');
+    }
+
+    // Review items never count: all new items right, all 6 reviews wrong.
+    {
+      const { win, els } = buildSandbox();
+      await wait(80);
+      for (let i = 0; i < 150 && els['pm-home'].classList.contains('hidden'); i++) await wait(20);
+      els['pm-safety-ok'].dispatch('click');
+      els['pm-start'].dispatch('click');
+      await wait(10);
+      await driveLesson(win, els, () => true); // lesson 1 at 100%
+      const prog = win.Pimsleur.progress();
+      Object.keys(prog.items).forEach((id) => { prog.items[id].due = '2000-01-01'; });
+      els['pm-home-btn'].dispatch('click');
+      await wait(5);
+      els['pm-start'].dispatch('click');
+      await wait(10);
+      assert.strictEqual(win.Pimsleur.session().queue.filter((e) => e.review).length, 6, '6 reviews mixed in');
+      await driveLesson(win, els, (e) => !e.review); // new right, reviews wrong
+      assert.strictEqual(els['pm-score-num'].textContent, '100', 'reviews are excluded from accuracy');
+      const p = await win.SrsStore.get('dict_pimsleur_v1_vi_en');
+      assert.strictEqual(p.unlocked, 2, 'review mistakes do not lock the next lesson');
+    }
+    console.log('OK  80% gate after resume + reviews excluded from the score');
+  }
+
   // Resume: quitting mid item (sentence stage, partially graded queue) must
   // restore the same queue, position, stage and results.
   {
