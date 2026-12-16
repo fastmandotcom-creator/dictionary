@@ -1121,6 +1121,67 @@ async function batchTests() {
     console.log('OK  actions during silence are ignored; reveal stays on the current item');
   }
 
+  // Switching language while the mic is recording: stop it, drop its result.
+  {
+    const { win, els } = buildSandbox();
+    await wait(80);
+    for (let i = 0; i < 150 && els['pm-home'].classList.contains('hidden'); i++) await wait(20);
+    els['pm-safety-ok'].dispatch('click');
+    let micCb = null, stopped = 0;
+    win.MicAsr = { supported: true, start: (input, lang, cb) => { micCb = cb; }, stop: () => { stopped++; } };
+    els['pm-mic'].dispatch('click');
+    assert.ok(micCb, 'recognizer started');
+    els['pm-settings-open'].dispatch('click');
+    els['pm-target'].value = 'ja';
+    els['pm-target'].dispatch('change');
+    for (let i = 0; i < 150 && els['pm-home'].classList.contains('hidden'); i++) await wait(20);
+    assert.strictEqual(stopped, 1, 'recognizer stopped on language switch');
+    const st = win.Pimsleur.session();
+    const q = st.queue[st.pos];
+    const expected = st.stage === 0 ? q.item.we : q.item.s;
+    els['pm-mic-note'].textContent = '';
+    micCb({ final: expected }); // the recognizer's late result
+    await wait(10);
+    assert.strictEqual(els['pm-mic-note'].textContent, '', 'stale transcript ignored after the switch');
+    console.log('OK  language switch stops the mic and drops its transcript');
+  }
+
+  // Changing the listening speed mid-chain restarts the chain at the new speed.
+  {
+    const { win, els } = buildSandbox();
+    await wait(80);
+    for (let i = 0; i < 150 && els['pm-home'].classList.contains('hidden'); i++) await wait(20);
+    els['pm-safety-ok'].dispatch('click');
+    const pending = [];
+    let cancels = 0;
+    win.TTS.speak = (t, l, o) => {
+      const rec = { t, speed: o && o.speed };
+      pending.push(rec);
+      return new Promise((r) => { rec.resolve = () => r({ ok: true }); });
+    };
+    win.TTS.cancel = () => { cancels++; };
+    els['pm-listen'].dispatch('click');
+    await wait(5);
+    assert.strictEqual(pending.length, 1, 'chain speaks step 0');
+    pending[0].resolve();
+    await wait(950);
+    assert.strictEqual(pending.length, 2, 'chain speaks step 1');
+    assert.strictEqual(pending[1].speed, 1, 'default speed');
+    els['pm-listen-speed'].value = '0.85';
+    els['pm-listen-speed'].dispatch('change');
+    await wait(5);
+    assert.strictEqual(pending.length, 3, 'chain restarted immediately');
+    assert.ok(cancels >= 1, 'the old utterance was cancelled');
+    pending[1].resolve(); // in-flight utterance of the old chain
+    await wait(1100);
+    assert.strictEqual(pending.length, 3, 'old chain speaks no more');
+    pending[2].resolve();
+    await wait(950);
+    assert.strictEqual(pending.length, 4, 'new chain continues');
+    assert.strictEqual(pending[3].speed, 0.85, 'the new speed applies');
+    console.log('OK  speed change restarts the chain at the new speed');
+  }
+
   console.log('\nALL PIMSLEUR MODE TESTS PASSED');
 }
 main().catch((e) => { console.error('FAIL', e); process.exit(1); });

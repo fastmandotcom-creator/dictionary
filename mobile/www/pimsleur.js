@@ -650,10 +650,7 @@
     bumpFlow();
     // Stop a recognizer left over from the previous item: its late transcript
     // used to be compared against the *next* word.
-    if (micActive && window.MicAsr && window.MicAsr.stop) {
-      try { window.MicAsr.stop(); } catch (e) {}
-    }
-    micActive = false;
+    stopMic();
     micMatched = false;
     if (session.stage === 0 && !hasWordStage(q)) session.stage = 1;
     var isWord = session.stage === 0;
@@ -702,12 +699,7 @@
   function reveal() {
     if (!session || !setPhase(PHASE.ANSWER)) return;
     clearTimers();
-    if (window.MicAsr && window.MicAsr.stop && micActive) {
-      try { window.MicAsr.stop(); } catch (e) {}
-      micActive = false;
-      micToken++; // ignore the recognizer's final callback after reveal
-      if (els["pm-mic"]) els["pm-mic"].textContent = "🎤 Nói thử";
-    }
+    stopMicAndInvalidate(); // ignore the recognizer's final callback after reveal
     show(els["pm-silence"], false);
     show(els["pm-answer"], true);
     var q = current();
@@ -857,6 +849,16 @@
       ? "✅ Nghe khớp câu. Bấm “Nói được” nhé."
       : "Nghe được: “" + transcript + "”. Tự đánh giá sau khi xem đáp án.");
   }
+  function stopMic() {
+    if (!micActive) return false;
+    if (window.MicAsr && window.MicAsr.stop) { try { window.MicAsr.stop(); } catch (e) {} }
+    micActive = false;
+    if (els["pm-mic"]) els["pm-mic"].textContent = "🎤 Nói thử";
+    return true;
+  }
+  // Use when the item identity does NOT change (reveal, language switch):
+  // the token makes sure the recognizer's final callback is dropped.
+  function stopMicAndInvalidate() { if (stopMic()) micToken++; }
   function toggleMic() {
     if (!micEnabled()) return;
     if (!window.MicAsr || !window.MicAsr.supported) {
@@ -1163,6 +1165,7 @@
       prefSet("dict_pimsleur_base", b);
       prefSet("dict_pimsleur_target", t);
       listenStop();
+      stopMicAndInvalidate(); // a recording must not survive the language switch
       data = null;
       session = null;
       progress = null;
@@ -1192,6 +1195,14 @@
         readingSpeed();
         if (listening.nativeStarted && nativeAudioAvailable() && window.TTS.audio.updateConfig) {
           try { window.TTS.audio.updateConfig({ speed: listening.speed }); } catch (e) {}
+          return;
+        }
+        if (isListenPlaying()) {
+          // Restart the sequential chain: invalidate the old one, cancel its
+          // in-flight utterance, then start again with the new speed.
+          listenStep();
+          if (window.TTS && window.TTS.cancel) { try { window.TTS.cancel(); } catch (e) {} }
+          webListenStep();
         }
       });
     }
