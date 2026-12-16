@@ -334,6 +334,49 @@ async function batchTests() {
   console.log('OK  answer read 3x: normal 1.0, slow 0.75, slower 0.55');
 }
 
+  // Resume: quitting mid item (sentence stage, partially graded queue) must
+  // restore the same queue, position, stage and results.
+  {
+    const { win, els } = buildSandbox();
+    await wait(80);
+    for (let i = 0; i < 150 && els['pm-home'].classList.contains('hidden'); i++) await wait(20);
+    els['pm-safety-ok'].dispatch('click');
+    els['pm-start'].dispatch('click');
+    await wait(10);
+    async function finishItem(ok) {
+      await wait(5);
+      els['pm-reveal'].dispatch('click');
+      els['pm-continue'].dispatch('click');
+      await wait(5);
+      els['pm-reveal'].dispatch('click');
+      (ok ? els['pm-right'] : els['pm-wrong']).dispatch('click');
+    }
+    await finishItem(true); // item 1 graded
+    await wait(5);
+    els['pm-reveal'].dispatch('click');    // item 2, word answer
+    els['pm-continue'].dispatch('click');  // -> sentence stage
+    await wait(5);
+    const s0 = win.Pimsleur.session();
+    const before = {
+      queue: s0.queue.map((e) => e.item.id),
+      pos: s0.pos,
+      stage: s0.stage,
+      results: JSON.stringify(s0.results),
+    };
+    assert.strictEqual(before.stage, 1, 'quit from the sentence stage');
+    els['pm-quit'].dispatch('click');
+    assert.ok(els['pm-start'].textContent.includes('Học tiếp'), 'resume offered: ' + els['pm-start'].textContent);
+    els['pm-start'].dispatch('click');
+    await wait(10);
+    const s1 = win.Pimsleur.session();
+    assert.deepStrictEqual(s1.queue.map((e) => e.item.id), before.queue, 'same queue');
+    assert.strictEqual(s1.pos, before.pos, 'same position');
+    assert.strictEqual(s1.stage, 1, 'sentence stage restored');
+    assert.strictEqual(JSON.stringify(s1.results), before.results, 'results restored');
+    assert.strictEqual(els['pm-cue'].textContent, s1.queue[s1.pos].item.h, 'sentence cue shown after resume');
+    console.log('OK  resume restores queue, position, stage and results');
+  }
+
   // Web-fallback chain: jumping to another track mid-sequence must cancel the
   // old chain, even when its in-flight TTS promise resolves afterwards.
   {
