@@ -9,7 +9,7 @@
  * Registered in index.html:
  *   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
  */
-const CACHE = 'dict-learn-v63'; // v63: empty-queue guard + stale update-info fallback
+const CACHE = 'dict-learn-v64'; // v64: empty-playlist guard test
 
 // Core app shell (always cached; revalidated on each navigate)
 const SHELL = [

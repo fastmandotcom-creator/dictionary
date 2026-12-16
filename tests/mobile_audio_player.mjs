@@ -867,7 +867,19 @@ async function testBidirectionalSessionHandoff50() {
   console.log('OK  Bidirectional 50-word Study <-> Audio handoff & Audio SRS grading');
 }
 
+async function testEmptyPlaylistGuard() {
+  const { win, els } = buildSandbox();
+  await waitFor(() => els.boot.classList.contains('hidden'), 3000);
+  const before = win.AudioPlayer.getState().status;
+  const res = await win.AudioPlayer.start([], 0, {}, 0);
+  assert.strictEqual(res && res.ok, false, 'empty playlist is rejected');
+  assert.strictEqual(res.reason, 'empty', 'the reason is empty');
+  assert.strictEqual(win.AudioPlayer.getState().status, before, 'empty start does not change playback state');
+  console.log('OK  AudioPlayer.start rejects an empty playlist');
+}
+
 async function main() {
+  await testEmptyPlaylistGuard();
   await testPurePlaylistAndSteps();
   await testWebPlaybackUiAndSrsIsolation();
   await testNativePluginDelegation();
