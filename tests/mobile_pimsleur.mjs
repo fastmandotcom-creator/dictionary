@@ -332,6 +332,31 @@ async function batchTests() {
   console.log('OK  answer read 3x: normal 1.0, slow 0.75, slower 0.55');
 }
 
+  // Stale audio callbacks: a superseded TTS completion must never start the
+  // countdown (or reveal) for the item that is now on screen.
+  {
+    const { win, els } = buildSandbox();
+    await wait(80);
+    for (let i = 0; i < 150 && els['pm-home'].classList.contains('hidden'); i++) await wait(20);
+    els['pm-safety-ok'].dispatch('click');
+    const pending = [];
+    win.TTS.speak = () => new Promise((r) => pending.push(() => r({ ok: true })));
+    els['pm-start'].dispatch('click');
+    await wait(10);
+    assert.strictEqual(pending.length, 1, 'first cue speaks');
+    els['pm-settings-open'].dispatch('click');
+    els['pm-settings-close'].dispatch('click'); // re-render the same item
+    await wait(10);
+    assert.strictEqual(pending.length, 2, 'cue speaks again after returning');
+    pending[0](); // late completion of the superseded call
+    await wait(30);
+    assert.ok(els['pm-silence'].classList.contains('hidden'), 'stale cue completion does not start the countdown');
+    pending[1]();
+    await wait(30);
+    assert.ok(!els['pm-silence'].classList.contains('hidden'), 'current cue completion starts the countdown');
+    console.log('OK  stale TTS completion ignored (no display/audio desync)');
+  }
+
   // Voice variety: stable per word, spread across world accents.
   const vl = win.Pimsleur.voiceLang;
   assert.strictEqual(vl({ id: 'WORD_A' }, 'en'), vl({ id: 'WORD_A' }, 'en'), 'voice stable for a word');

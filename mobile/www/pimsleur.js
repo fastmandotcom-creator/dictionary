@@ -71,7 +71,13 @@
   var progress = null;
   var session = null;         // { lessonIndex, queue, pos, lessonIds, results, phase }
   var timers = [];
+  // Monotonic token for the learning flow. Every async continuation captures
+  // it and becomes a no-op once the screen/item/stage has moved on, so a late
+  // TTS or mic callback can never act on a different item than the one shown.
+  var flowToken = 0;
+  function bumpFlow() { flowToken++; return flowToken; }
   var micActive = false;
+  var micToken = 0;
   var micMatched = false;
   var lastBack = 0;
   var toastTimer = null;
@@ -360,8 +366,12 @@
       function () { return false; });
   }
   function speakThen(text, lang, speed, fn, fallbackMs) {
-    var fired = false;
-    function go() { if (!fired) { fired = true; fn(); } }
+    var fired = false, my = flowToken;
+    function go() {
+      if (fired || my !== flowToken) return;
+      fired = true;
+      fn();
+    }
     speak(text, lang, speed).then(go, go);
     later(go, fallbackMs || 2600); // never wait forever on a broken engine
   }
@@ -385,6 +395,7 @@
 
   function renderHome() {
     clearTimers();
+    bumpFlow();
     if (session) session.phase = "home";
     show(els["pm-loading"], false);
     show(els["pm-error"], false);
@@ -449,6 +460,7 @@
     settingsWasPlaying = listenOpen && listening.playing;
     if (listenOpen) listenPause();
     clearTimers();
+    bumpFlow();
     show(els["pm-home"], false);
     show(els["pm-step"], false);
     show(els["pm-done"], false);
@@ -562,6 +574,12 @@
     var q = current();
     if (!q) { finish(); return; }
     clearTimers();
+    bumpFlow();
+    // Stop a recognizer left over from the previous item: its late transcript
+    // used to be compared against the *next* word.
+    if (micActive && window.MicAsr && window.MicAsr.stop) {
+      try { window.MicAsr.stop(); } catch (e) {}
+    }
     micActive = false;
     micMatched = false;
     if (session.stage === 0 && !hasWordStage(q)) session.stage = 1;
@@ -580,10 +598,13 @@
     show(els["pm-continue"], false);
     show(els["pm-grade"], true);
     if (window.TTS && window.TTS.cancel) { try { window.TTS.cancel(); } catch (e) {} }
-    speakThen(stageCue(q), baseLang(), practiceSpeed(), enterSilence, 2400);
+    speakThen(stageCue(q), baseLang(), practiceSpeed(), function () { enterSilence(flowToken); }, 2400);
   }
-  function enterSilence() {
+  function enterSilence(myToken) {
     if (!session || !isActive()) return;
+    if (myToken != null && myToken !== flowToken) return;   // stale TTS completion
+    if (session.phase !== "cue") return;                    // already moved on
+    var itemId = current() ? current().item.id : "", itemStage = session.stage;
     session.phase = "silence";
     show(els["pm-silence"], true);
     if (els["pm-reveal"]) els["pm-reveal"].disabled = true;
@@ -601,7 +622,9 @@
     }, EARLY_REVEAL_MS);
     later(function () {
       try { clearInterval(tick); } catch (e) {}
-      if (session && session.phase === "silence") reveal();
+      var c = current();
+      if (session && session.phase === "silence" && myToken === flowToken
+          && c && c.item.id === itemId && session.stage === itemStage) reveal();
     }, ms);
   }
   function reveal() {
@@ -634,7 +657,7 @@
       }, 650);
     }
     speak(stageAnswer(q), voiceLang(q.item, targetLang()), practiceSpeed()).then(function (ok) {
-      if (!ok) return;
+      if (!ok || !stillHere()) return;
       sayAgain(Math.max(0.5, practiceSpeed() * 0.75),
         { speed: Math.max(0.5, practiceSpeed() * 0.55), next: null });
     });
@@ -772,13 +795,18 @@
     }
     var input = els["pm-mic-input"] || D.createElement("input");
     micActive = true;
+    var myMic = ++micToken;
+    var micItemId = current() ? current().item.id : "";
+    var micStage = session ? session.stage : 0;
     if (els["pm-mic"]) els["pm-mic"].textContent = "⏹ Dừng ghi âm";
     text(els["pm-mic-note"], session && session.stage === 0
       ? "Đang nghe… nói từ ngay."
       : "Đang nghe… nói câu ngay.");
     try {
       window.MicAsr.start(input, targetLang(), function (ev) {
-        if (!ev) return;
+        if (!ev || myMic !== micToken) return;            // superseded recording
+        var c = current();
+        if (!c || c.item.id !== micItemId || (session && session.stage !== micStage)) return;
         if (ev.final) micCompare(String(ev.final));
         if (ev.done) {
           micActive = false;
@@ -1088,8 +1116,14 @@
       try {
         window.TTS.audio.onState(function (st) {
           if (!st || !els["pm-listen-screen"] || els["pm-listen-screen"].classList.contains("hidden")) return;
-          if (typeof st.index === "number" && st.index >= 0) listening.index = st.index;
-          if (st.meaning) text(els["pm-listen-meaning"], st.meaning);
+          if (typeof st.index === "number" && st.index >= 0 && st.index !== listening.index) {
+            // The native queue advanced on its own: refresh the whole deck so
+            // the bilingual rows always match the index being spoken.
+            listening.index = st.index;
+            renderListen();
+          } else if (st.meaning) {
+            text(els["pm-listen-meaning"], st.meaning);
+          }
           if (st.stepText) showListenLine(st.stepText);
           if (st.total) text(els["pm-listen-counter"], ((st.index || 0) + 1) + " / " + st.total);
           if (st.status) {
@@ -1139,7 +1173,9 @@
   }
 
   // ------------------------------------------------------------------ boot
+  var bootToken = 0;
   function boot() {
+    var myBoot = ++bootToken;
     applyTheme(prefGet("dict_pimsleur_theme", "auto"));
     if (els["pm-batch"]) els["pm-batch"].value = String(batchSize());
     text(els["pm-loading"], "Đang chuẩn bị " + dailyTarget() + " mục hôm nay…");
@@ -1148,8 +1184,10 @@
     show(els["pm-retry"], false);
     show(els["pm-home"], false);
     return loadData().then(function () {
+      if (myBoot !== bootToken) return null;
       return readProgress();
     }).then(function (p) {
+      if (myBoot !== bootToken || !p) return;
       progress = p;
       syncSound();
       if (!progress.safetySeen && prefGet("dict_pimsleur_safety_seen", "0") !== "1") {
