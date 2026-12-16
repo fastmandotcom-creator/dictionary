@@ -1,16 +1,16 @@
 /* dict-learn — Pimsleur-first learning app.
  *
  * One screen, one item, one loop. Each item has two stages:
- *   1. WORD: cue (base) -> SILENCE -> target word -> slow shadow repeat
- *   2. SENTENCE: cue -> SILENCE -> target sentence -> slow repeat -> self-grade
+ *   1. WORD: cue (base) -> SILENCE -> target word -> slow + slower shadow repeats
+ *   2. SENTENCE: cue -> SILENCE -> target sentence -> slow + slower -> self-grade
  *
  * Design notes:
  *  - Active recall, not recognition: the answer is never visible during the
  *    pause, and the learner must produce it before seeing it.
  *  - Content comes from the aligned bilingual examples already bundled
  *    (lang/vi.json + lang/en.json); drills.json is only a fallback.
- *  - Progression follows the 80% rule on the day's 12 new items; missed items
- *    are recycled with a simple 1 / 3 / 7-day gap.
+ *  - Progression follows the 80% rule on the day's 12 x n new items (n from
+ *    settings); missed items are recycled on a simple 1 / 3 / 7-day gap.
  *  - Passive listening reuses the same deck (native background audio on
  *    Android via TTS.audio, sequential TTS on the web).
  */
@@ -34,6 +34,12 @@
     var v = prefGet("dict_pimsleur_target", "en");
     return /^[a-z]{2,3}$/.test(v) ? v : "en";
   }
+  // A sitting is n consecutive lessons of 12 items (1 = the normal 12).
+  function batchSize() {
+    var v = parseInt(prefGet("dict_pimsleur_batch", "1"), 10);
+    return isFinite(v) && v >= 1 ? Math.min(10, v) : 1;
+  }
+  function dailyTarget() { return LESSON_SIZE * batchSize(); }
   // Progress is per language pair; the old "…_vi_en" key still matches.
   function storeKey() { return "dict_pimsleur_v1_" + baseLang() + "_" + targetLang(); }
 
@@ -144,7 +150,7 @@
       "pm-progress-wrap", "pm-progress-bar", "pm-today", "pm-streak", "pm-start", "pm-listen",
       "pm-known",
       "pm-settings", "pm-settings-open", "pm-settings-close", "pm-base", "pm-target",
-      "pm-speed", "pm-theme", "pm-mic-toggle", "pm-reset",
+      "pm-speed", "pm-batch", "pm-theme", "pm-mic-toggle", "pm-reset",
       "pm-step", "pm-counter", "pm-quit", "pm-stage", "pm-cue-wrap", "pm-cue",
       "pm-silence", "pm-count", "pm-mic",
       "pm-mic-note", "pm-mic-input", "pm-reveal", "pm-answer", "pm-answer-text",
@@ -154,7 +160,7 @@
       "pm-listen-screen", "pm-listen-counter", "pm-listen-close", "pm-listen-word",
       "pm-listen-meaning", "pm-listen-status", "pm-listen-prev", "pm-listen-toggle",
       "pm-listen-next", "pm-listen-speed", "pm-listen-sleep",
-      "pm-listen-role", "pm-listen-line", "pm-toast"];
+      "pm-listen-role", "pm-listen-line", "pm-foot", "pm-toast"];
     for (var i = 0; i < ids.length; i++) els[ids[i]] = $(ids[i]);
   }
 
@@ -243,11 +249,15 @@
   function maxLessonIndex() {
     return Math.max(0, Math.ceil(data.pool.length / LESSON_SIZE) - 1);
   }
-  function lessonItems(index) {
+  function maxLessonStart() {
+    return Math.max(0, Math.ceil(data.pool.length / LESSON_SIZE) - batchSize());
+  }
+  function lessonItems(index, count) {
+    var need = LESSON_SIZE * (count || 1);
     var start = index * LESSON_SIZE;
-    var out = data.pool.slice(start, start + LESSON_SIZE);
-    if (out.length < LESSON_SIZE) {
-      for (var i = 0; out.length < LESSON_SIZE && i < data.pool.length; i++) out.push(data.pool[i]);
+    var out = data.pool.slice(start, start + need);
+    if (out.length < need) {
+      for (var i = 0; out.length < need && i < data.pool.length; i++) out.push(data.pool[i]);
     }
     return out;
   }
@@ -255,8 +265,11 @@
     var today = todayISO();
     var lessonIndex = forceIndex == null ? progress.unlocked : forceIndex;
     // Never slice past the pool: the old wrap-around silently replayed lesson 1.
-    if (lessonIndex > maxLessonIndex()) lessonIndex = maxLessonIndex();
-    var fresh = lessonItems(lessonIndex);
+    var maxStart = maxLessonStart();
+    if (lessonIndex > maxStart) lessonIndex = maxStart;
+    if (lessonIndex < 0) lessonIndex = 0;
+    var count = batchSize();
+    var fresh = lessonItems(lessonIndex, count);
     var freshIds = {};
     for (var i = 0; i < fresh.length; i++) freshIds[fresh[i].id] = 1;
     var review = [];
@@ -281,6 +294,7 @@
     }
     session = {
       lessonIndex: lessonIndex,
+      lessonCount: count,
       queue: queue,
       pos: 0,
       stage: 0, // 0 = word, 1 = sentence
@@ -361,21 +375,25 @@
     var n = buildSession(null);
     var level = n.queue.length ? n.queue[0].item.level : "A1";
     var stats = dailyStats();
-    text(els["pm-kicker"], "BÀI " + (n.lessonIndex + 1) + " · " + level);
-    text(els["pm-title"], "12 từ và câu hôm nay");
+    var span = n.lessonIndex + 1 + (n.lessonCount > 1 ? "–" + (n.lessonIndex + n.lessonCount) : "");
+    text(els["pm-kicker"], "BÀI " + span + " · " + level);
+    text(els["pm-title"], dailyTarget() + " từ và câu hôm nay");
     var reviewCount = n.queue.filter(function (q) { return q.review; }).length;
-    text(els["pm-home-sub"], "Nghe tiếng Việt, tự nói, rồi nghe đáp án."
+    text(els["pm-home-sub"], "Nghe câu hỏi, tự nói, rồi nghe đáp án."
       + (reviewCount ? " Kèm " + reviewCount + " mục cũ cần ôn." : ""));
-    text(els["pm-today"], "Hôm nay: " + Math.min(LESSON_SIZE, stats.done) + "/" + LESSON_SIZE);
+    text(els["pm-today"], "Hôm nay: " + Math.min(dailyTarget(), stats.done) + "/" + dailyTarget());
     text(els["pm-streak"], "Chuỗi " + stats.streak + " ngày");
-    width(els["pm-progress-bar"], Math.min(100, Math.round(stats.done / LESSON_SIZE * 100)));
+    text(els["pm-foot"], dailyTarget() + " mục mỗi bài");
+    width(els["pm-progress-bar"], Math.min(100, Math.round(stats.done / dailyTarget() * 100)));
     var resume = progress.resume && progress.resume.lessonIndex === n.lessonIndex ? progress.resume : null;
     if (els["pm-start"]) els["pm-start"].textContent = resume
-      ? "Học tiếp bài " + (n.lessonIndex + 1) + " (mục " + Math.min(resume.pos + 1, resume.queue.length) + "/" + resume.queue.length + ") →"
-      : "Bắt đầu bài " + (n.lessonIndex + 1) + " →";
+      ? "Học tiếp bài " + span + " (mục " + Math.min(resume.pos + 1, resume.queue.length) + "/" + resume.queue.length + ") →"
+      : "Bắt đầu bài " + span + " →";
     if (els["pm-known"]) {
-      els["pm-known"].textContent = "Đã thuộc bài này · sang bài tiếp →";
-      show(els["pm-known"], n.lessonIndex < maxLessonIndex());
+      els["pm-known"].textContent = n.lessonCount > 1
+        ? "Đã thuộc các bài này · sang bài tiếp →"
+        : "Đã thuộc bài này · sang bài tiếp →";
+      show(els["pm-known"], n.lessonIndex < maxLessonStart());
     }
   }
 
@@ -473,12 +491,13 @@
         due: isoAfter(60), last: todayISO()
       };
     }
-    var idx = session.lessonIndex;
-    progress.lessons[idx] = { acc: 1, at: todayISO() };
-    progress.unlocked = Math.max(progress.unlocked, idx + 1);
+    var idx = session.lessonIndex, count = session.lessonCount || 1;
+    for (var l = 0; l < count; l++) progress.lessons[idx + l] = { acc: 1, at: todayISO() };
+    progress.unlocked = Math.max(progress.unlocked, idx + count);
     if (progress.resume && progress.resume.lessonIndex === idx) delete progress.resume;
     writeProgress();
-    toast("Đã đánh dấu thuộc bài " + (idx + 1) + " · đã mở bài tiếp.");
+    toast("Đã đánh dấu thuộc bài " + (idx + 1) + (count > 1 ? "–" + (idx + count) : "")
+      + " · đã mở bài tiếp.");
     renderHome();
   }
 
@@ -545,7 +564,7 @@
     show(els["pm-continue"], false);
     show(els["pm-grade"], true);
     if (window.TTS && window.TTS.cancel) { try { window.TTS.cancel(); } catch (e) {} }
-    speakThen(stageCue(q), "vi", practiceSpeed(), enterSilence, 2400);
+    speakThen(stageCue(q), baseLang(), practiceSpeed(), enterSilence, 2400);
   }
   function enterSilence() {
     if (!session || !isActive()) return;
@@ -582,15 +601,26 @@
     var q = current();
     if (!q) return;
     var spokenId = q.item.id, spokenStage = session.stage;
-    // Say the answer twice (second time slower), like a Pimsleur prompt.
+    // Say the answer three times: normal, slow, slower. Each repeat is
+    // guarded so moving on never leaves stale audio behind.
+    function stillHere() {
+      var c = current();
+      return !!(session && session.phase === "answer" && c
+        && c.item.id === spokenId && session.stage === spokenStage);
+    }
+    function sayAgain(speed, next) {
+      later(function () {
+        if (!stillHere()) return;
+        var c = current();
+        speak(stageAnswer(c), targetLang(), speed).then(function (ok) {
+          if (ok && next) sayAgain(next.speed, next.next);
+        });
+      }, 650);
+    }
     speak(stageAnswer(q), targetLang(), practiceSpeed()).then(function (ok) {
       if (!ok) return;
-      later(function () {
-        if (!session || session.phase !== "answer") return;
-        var c = current();
-        if (!c || c.item.id !== spokenId || session.stage !== spokenStage) return;
-        speak(stageAnswer(c), targetLang(), practiceSpeed() * 0.75);
-      }, 650);
+      sayAgain(Math.max(0.5, practiceSpeed() * 0.75),
+        { speed: Math.max(0.5, practiceSpeed() * 0.55), next: null });
     });
     var isWord = session.stage === 0;
     show(els["pm-grade"], !isWord);
@@ -679,8 +709,9 @@
     }
     var acc = total ? correct / total : 0;
     var passed = acc >= PASS_RATE;
-    progress.lessons[session.lessonIndex] = { acc: acc, at: todayISO() };
-    if (passed) progress.unlocked = Math.max(progress.unlocked, session.lessonIndex + 1);
+    var firstLesson = session.lessonIndex, lessonCount = session.lessonCount || 1;
+    for (var l = 0; l < lessonCount; l++) progress.lessons[firstLesson + l] = { acc: acc, at: todayISO() };
+    if (passed) progress.unlocked = Math.max(progress.unlocked, firstLesson + lessonCount);
     writeProgress();
     text(els["pm-score-num"], Math.round(acc * 100));
     text(els["pm-done-title"], passed ? "Nói tốt rồi!" : "Ôn thêm một vòng nữa");
@@ -838,7 +869,7 @@
         tracks: list.map(trackOf),
         startIndex: listening.index,
         config: {
-          preset: "deep", order: "base_first", targetRepeat: 2,
+          preset: "deep", order: "base_first", targetRepeat: 3,
           speed: listening.speed, repeatMode: "all", includeDrills: false,
           preferOffline: false
         },
@@ -910,6 +941,7 @@
       { t: it.wv || it.h, l: baseLang(), sp: null, gap: 900, role: "meaning", note: "Nghe nghĩa…" },
       { t: it.we || it.s, l: targetLang(), sp: speed, gap: 600, role: "word", note: "Nghe ngoại ngữ…" },
       { t: it.we || it.s, l: targetLang(), sp: Math.max(0.65, speed * 0.75), gap: 1000, role: "repeat", note: "Nhắc lại chậm…" },
+      { t: it.we || it.s, l: targetLang(), sp: Math.max(0.5, speed * 0.55), gap: 1000, role: "repeat", note: "Nghe chậm hơn nữa…" },
       { t: it.s, l: targetLang(), sp: speed, gap: 1400, role: "ex_target", note: "Nghe câu ví dụ…" }
     ];
     (function run(i) {
@@ -973,6 +1005,12 @@
         if (id === "pm-speed") prefSet("dict_pimsleur_speed", el.value);
         else if (id === "pm-theme") { prefSet("dict_pimsleur_theme", el.value); applyTheme(el.value); }
         else if (id === "pm-mic-toggle") prefSet("dict_pimsleur_mic", el.checked ? "1" : "0");
+      });
+    }
+    if (els["pm-batch"] && els["pm-batch"].addEventListener) {
+      els["pm-batch"].addEventListener("change", function () {
+        prefSet("dict_pimsleur_batch", els["pm-batch"].value);
+        if (visible(els["pm-home"])) renderHome();
       });
     }
     bindPref("pm-speed", "speed");
@@ -1088,6 +1126,9 @@
   // ------------------------------------------------------------------ boot
   function boot() {
     applyTheme(prefGet("dict_pimsleur_theme", "auto"));
+    if (els["pm-batch"]) els["pm-batch"].value = String(batchSize());
+    text(els["pm-loading"], "Đang chuẩn bị " + dailyTarget() + " mục hôm nay…");
+    text(els["pm-foot"], dailyTarget() + " mục mỗi bài");
     show(els["pm-loading"], true);
     show(els["pm-error"], false);
     show(els["pm-retry"], false);

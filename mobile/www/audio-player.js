@@ -47,12 +47,13 @@
   function clampSpeed(v) {
     var n = Number(v);
     if (!isFinite(n) || n <= 0) return 1.0;
-    return Math.max(0.65, Math.min(1.5, Math.round(n * 100) / 100));
+    return Math.max(0.5, Math.min(1.5, Math.round(n * 100) / 100));
   }
 
   // Lần đọc thứ 2+ của tiếng đang học được phát chậm hơn (nhân 0.75x)
   // để học viên nghe kỹ phát âm; lần đọc đầu vẫn giữ tốc độ thường.
   var SLOW_REPEAT_FACTOR = 0.75;
+  var SLOWER_REPEAT_FACTOR = 0.55;
 
   function scalePause(baseMs, speed) {
     var div = Math.max(0.85, Math.min(1.25, clampSpeed(speed)));
@@ -230,6 +231,10 @@
     var pairTarget = p.pairTarget || "";
     var pairBase = p.pairBase || "";
     var slowRepeatSpeed = clampSpeed(p.speed * SLOW_REPEAT_FACTOR);
+    var slowerRepeatSpeed = clampSpeed(p.speed * SLOWER_REPEAT_FACTOR);
+    function repeatSpeed(i) {
+      return i === 0 ? p.speed : (i === 1 ? slowRepeatSpeed : slowerRepeatSpeed);
+    }
 
     if (!hasPrimary) {
       for (var i = 0; i < p.repeatCount; i++) {
@@ -240,7 +245,7 @@
           pauseAfterMs: i < p.repeatCount - 1 ? repeatGap : blockEnd,
           pairTarget: pairTarget,
           pairBase: pairBase,
-          speed: i === 0 ? p.speed : slowRepeatSpeed
+          speed: repeatSpeed(i)
         });
       }
       return;
@@ -256,7 +261,7 @@
           pauseAfterMs: j < p.repeatCount - 1 ? repeatGap : blockEnd,
           pairTarget: pairTarget,
           pairBase: pairBase,
-          speed: j === 0 ? p.speed : slowRepeatSpeed
+          speed: repeatSpeed(j)
         });
       }
       return;
@@ -278,11 +283,11 @@
         pauseAfterMs: k < preCount - 1 ? repeatGap : recallBeforePrimary,
         pairTarget: pairTarget,
         pairBase: pairBase,
-        speed: k === 0 ? p.speed : slowRepeatSpeed
+        speed: repeatSpeed(k)
       });
     }
     out.push({ role: p.primaryRole, text: p.primaryText, lang: p.primaryLang, pauseAfterMs: scalePause(550, p.speed), pairTarget: pairTarget, pairBase: pairBase });
-    out.push({ role: p.targetRepeatRole, text: p.targetText, lang: p.targetLang, pauseAfterMs: blockEnd, pairTarget: pairTarget, pairBase: pairBase, speed: slowRepeatSpeed });
+    out.push({ role: p.targetRepeatRole, text: p.targetText, lang: p.targetLang, pauseAfterMs: blockEnd, pairTarget: pairTarget, pairBase: pairBase, speed: repeatSpeed(p.repeatCount - 1) });
   }
 
   /** Pure web step builder matching AudioQueueModels.buildSteps in Java. */

@@ -45,7 +45,7 @@ const IDS = [
   'pimsleur-screen', 'pm-safety', 'pm-safety-ok', 'pm-sound',
   'pm-loading', 'pm-error', 'pm-home', 'pm-kicker', 'pm-title', 'pm-home-sub',
   'pm-progress-wrap', 'pm-progress-bar', 'pm-today', 'pm-streak', 'pm-start', 'pm-listen', 'pm-known',
-  'pm-settings', 'pm-settings-open', 'pm-settings-close', 'pm-base', 'pm-target', 'pm-speed', 'pm-theme',
+  'pm-settings', 'pm-settings-open', 'pm-settings-close', 'pm-base', 'pm-target', 'pm-speed', 'pm-batch', 'pm-theme',
   'pm-mic-toggle', 'pm-reset', 'pm-retry',
   'pm-step', 'pm-counter', 'pm-quit', 'pm-stage', 'pm-cue-wrap', 'pm-cue',
   'pm-silence', 'pm-count', 'pm-mic',
@@ -56,7 +56,7 @@ const IDS = [
   'pm-listen-screen', 'pm-listen-counter', 'pm-listen-close', 'pm-listen-word',
   'pm-listen-meaning', 'pm-listen-status', 'pm-listen-prev', 'pm-listen-toggle',
   'pm-listen-next', 'pm-listen-speed', 'pm-listen-sleep',
-  'pm-listen-role', 'pm-listen-line', 'pm-toast',
+  'pm-listen-role', 'pm-listen-line', 'pm-foot', 'pm-toast',
 ];
 
 function buildSandbox() {
@@ -271,6 +271,67 @@ async function main() {
   assert.strictEqual(pKnown.unlocked, 1, 'lesson unlocked by mark-known');
   assert.strictEqual(pKnown.items[concept].interval, 60, 'known item scheduled 60 days');
   console.log('OK  mark lesson known -> next lesson');
+
+
+
+async function batchTests() {
+  const { win, els } = buildSandbox();
+  await wait(80);
+  for (let i = 0; i < 150 && els['pm-home'].classList.contains('hidden'); i++) await wait(20);
+  assert.ok(!els['pm-home'].classList.contains('hidden'), 'batch: home visible');
+  els['pm-safety-ok'].dispatch('click');
+
+  // Default: one lesson of 12.
+  assert.strictEqual(els['pm-title'].textContent, '12 từ và câu hôm nay');
+  assert.strictEqual(win.Pimsleur.session().queue.length, 12, 'default queue = 12');
+
+  // A fast learner picks 2 x 12 = 24 items, spanning two real lessons.
+  els['pm-batch'].value = '2';
+  els['pm-batch'].dispatch('change');
+  assert.strictEqual(els['pm-title'].textContent, '24 từ và câu hôm nay');
+  assert.ok(els['pm-kicker'].textContent.includes('BÀI 1–2'), els['pm-kicker'].textContent);
+  assert.strictEqual(win.Pimsleur.session().queue.length, 24, '2x queue = 24');
+  assert.ok(/Hôm nay: \d+\/24/.test(els['pm-today'].textContent), els['pm-today'].textContent);
+
+  // 10 x 12 = 120 in one sitting, for the "superhuman" learner.
+  els['pm-batch'].value = '10';
+  els['pm-batch'].dispatch('change');
+  assert.strictEqual(els['pm-title'].textContent, '120 từ và câu hôm nay');
+  assert.strictEqual(win.Pimsleur.session().queue.length, 120, '10x queue = 120');
+  assert.ok(els['pm-kicker'].textContent.includes('BÀI 1–10'), els['pm-kicker'].textContent);
+
+  // Marking the sitting known unlocks all covered lessons, not just one.
+  els['pm-batch'].value = '2';
+  els['pm-batch'].dispatch('change');
+  els['pm-known'].dispatch('click');
+  els['pm-known'].dispatch('click');
+  const p = await win.SrsStore.get('dict_pimsleur_v1_vi_en');
+  assert.strictEqual(p.unlocked, 2, '2x mark-known unlocks 2 lessons');
+  assert.ok(els['pm-kicker'].textContent.includes('BÀI 3'), els['pm-kicker'].textContent);
+  console.log('OK  n x 12 lesson size (24 / 120) + unlock advances n lessons');
+
+  // Answer is read three times: normal, slow, slower.
+  els['pm-batch'].value = '1';
+  els['pm-batch'].dispatch('change');
+  await win.Pimsleur.boot();
+  els['pm-start'].dispatch('click');
+  await wait(20);
+  const spoken = [];
+  win.TTS.speak = (text, lang, opts) => {
+    spoken.push({ text, lang, speed: opts && opts.speed });
+    return Promise.resolve({ ok: true });
+  };
+  const expectedAnswer = win.Pimsleur.session().queue[0].item.we;
+  const before = spoken.length;
+  els['pm-reveal'].dispatch('click');
+  await wait(1500);
+  const answerReads = spoken.slice(before).filter((c) => c.text === expectedAnswer);
+  assert.strictEqual(answerReads.length, 3, 'answer spoken 3 times: ' + JSON.stringify(spoken.slice(before)));
+  assert.deepStrictEqual(answerReads.map((c) => c.speed), [1, 0.75, 0.55], 'normal -> slow -> slower');
+  console.log('OK  answer read 3x: normal 1.0, slow 0.75, slower 0.55');
+}
+
+  await batchTests();
 
   console.log('\nALL PIMSLEUR MODE TESTS PASSED');
 }

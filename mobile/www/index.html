@@ -833,6 +833,20 @@
             <option value="1.15">Nhanh</option>
           </select>
         </label>
+        <label class="pm-row">Số mục mỗi bài
+          <select id="pm-batch" aria-label="Số mục mỗi bài" title="12 là mức chuẩn; tăng nếu bạn học nhanh">
+            <option value="1">12 mục · chuẩn</option>
+            <option value="2">24 mục</option>
+            <option value="3">36 mục</option>
+            <option value="4">48 mục</option>
+            <option value="5">60 mục</option>
+            <option value="6">72 mục</option>
+            <option value="7">84 mục</option>
+            <option value="8">96 mục</option>
+            <option value="9">108 mục</option>
+            <option value="10">120 mục</option>
+          </select>
+        </label>
         <label class="pm-row">Giao diện
           <select id="pm-theme" aria-label="Giao diện">
             <option value="auto">Theo máy</option>
@@ -936,7 +950,7 @@
       </div>
     </div>
 
-    <div class="pm-foot">12 câu mỗi ngày</div>
+    <div id="pm-foot" class="pm-foot">12 mục mỗi bài</div>
   </section>
 
   <div id="pm-toast" class="hidden" role="status" aria-live="polite"></div>

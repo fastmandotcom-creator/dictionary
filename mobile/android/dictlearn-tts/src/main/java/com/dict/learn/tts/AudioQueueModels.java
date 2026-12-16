@@ -31,8 +31,17 @@ public final class AudioQueueModels {
      * natural: 1st read at the configured speed, 2nd+ reads at 75% of it.
      */
     public static final float SLOW_REPEAT_FACTOR = 0.75f;
+    public static final float SLOWER_REPEAT_FACTOR = 0.55f;
     public static float slowRepeatSpeed(float speed) {
         return clampSpeed(speed * SLOW_REPEAT_FACTOR);
+    }
+    public static float slowerRepeatSpeed(float speed) {
+        return clampSpeed(speed * SLOWER_REPEAT_FACTOR);
+    }
+    /** 1st read normal, 2nd at 0.75x, 3rd and later at 0.55x. */
+    public static float repeatSpeed(int pass, float speed) {
+        if (pass <= 0) return 0f; // 0 = inherit the track-level speed
+        return pass == 1 ? slowRepeatSpeed(speed) : slowerRepeatSpeed(speed);
     }
 
     private AudioQueueModels() {}
@@ -202,7 +211,7 @@ public final class AudioQueueModels {
 
     public static float clampSpeed(float raw) {
         if (Float.isNaN(raw) || Float.isInfinite(raw) || raw <= 0f) return 1.0f;
-        return Math.max(0.65f, Math.min(1.50f, raw));
+        return Math.max(0.50f, Math.min(1.50f, raw));
     }
 
     public static long scalePause(long baseMs, float speed) {
@@ -327,7 +336,7 @@ public final class AudioQueueModels {
             for (int i = 0; i < repeatCount; i++) {
                 String role = i == 0 ? targetFirstRole : targetRepeatRole;
                 long pause = (i < repeatCount - 1) ? repeatGap : blockEnd;
-                float stepSpeed = (i == 0) ? 0f : slowRepeat;
+                float stepSpeed = repeatSpeed(i, speed);
                 out.add(new UtteranceStep(role, targetText, targetLang, pause, pairTarget, pairBase, stepSpeed));
             }
             return;
@@ -338,7 +347,7 @@ public final class AudioQueueModels {
             for (int i = 0; i < repeatCount; i++) {
                 String role = i == 0 ? targetFirstRole : targetRepeatRole;
                 long pause = (i < repeatCount - 1) ? repeatGap : blockEnd;
-                float stepSpeed = (i == 0) ? 0f : slowRepeat;
+                float stepSpeed = repeatSpeed(i, speed);
                 out.add(new UtteranceStep(role, targetText, targetLang, pause, pairTarget, pairBase, stepSpeed));
             }
             return;
@@ -356,11 +365,11 @@ public final class AudioQueueModels {
             String role = i == 0 ? targetFirstRole : targetRepeatRole;
             long pause = (i < preCount - 1) ? repeatGap : recallBeforePrimary;
             // lần 1 đọc thường; các lần sau (nếu repeat > 2) đọc chậm
-            float stepSpeed = (i == 0) ? 0f : slowRepeat;
+            float stepSpeed = repeatSpeed(i, speed);
             out.add(new UtteranceStep(role, targetText, targetLang, pause, pairTarget, pairBase, stepSpeed));
         }
         out.add(new UtteranceStep(primaryRole, primaryText, primaryLang, scalePause(550L, speed), pairTarget, pairBase));
-        out.add(new UtteranceStep(targetRepeatRole, targetText, targetLang, blockEnd, pairTarget, pairBase, slowRepeat));
+        out.add(new UtteranceStep(targetRepeatRole, targetText, targetLang, blockEnd, pairTarget, pairBase, repeatSpeed(repeatCount - 1, speed)));
     }
 
     private static String safeTrim(String s) {

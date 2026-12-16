@@ -126,11 +126,15 @@ public class DictTTSPluginUnitTest {
         // Repeat passes of the target language are spoken slower (0.75x) so the
         // learner can absorb pronunciation; the first read keeps the config speed.
         assertEquals(0f, deepDefault.get(0).speed, 0f);
-        assertEquals(0f, deepDefault.get(1).speed, 0f, "first target read keeps config speed");
+        assertEquals("first target read keeps config speed", 0f, deepDefault.get(1).speed, 0f);
         assertEquals(AudioQueueModels.slowRepeatSpeed(1.0f), deepDefault.get(2).speed, 0f);
         assertEquals(0f, deepDefault.get(3).speed, 0f);
-        assertEquals(AudioQueueModels.slowRepeatSpeed(1.0f), deepDefault.get(4).speed, 0f);
+        assertEquals("first example read keeps config speed", 0f, deepDefault.get(4).speed, 0f);
         assertEquals(AudioQueueModels.slowRepeatSpeed(1.0f), deepDefault.get(5).speed, 0f);
+
+        // A third pass is slower still (0.55x): normal -> 0.75x -> 0.55x.
+        assertEquals(0.55f, AudioQueueModels.slowerRepeatSpeed(1.0f), 0f);
+        assertEquals(0.55f, AudioQueueModels.repeatSpeed(2, 1.0f), 0f);
 
         // Deep preset with drills (2 bilingual drills * 3 steps = +6 -> 12 steps total)
         List<UtteranceStep> deepDrills = AudioQueueModels.buildSteps(track, new AudioConfig("deep", 1.0f, "none", true, false));

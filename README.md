@@ -15,7 +15,9 @@ no account/server. One simple daily habit; no cluttered multi-mode UI.
 `mobile/www/index.html` is a single screen; `mobile/www/pimsleur.js` is the app.
 Mỗi mục có **2 tầng: từ → câu**.
 **từ ngôn ngữ gốc → 3 giây im lặng → từ ngôn ngữ học → câu gốc → 4 giây im lặng → câu học → nhắc lại chậm → tự chấm điểm**.
-12 mục/bài, lấy từ cặp từ + ví dụ song ngữ đã căn chỉnh trong `lang/<base>.json` +
+Đáp án được đọc **3 lần**: thường → chậm (0.75×) → chậm hơn nữa (0.55×), ở cả bài học lúc chế độ nghe.
+Mặc định 12 mục/bài; trong Cài đặt có thể chọn **n×12 (12–120 mục)** để học nhiều hơn trong một lần (mỗi lần tăng mở n bài).
+Nội dung lấy từ cặp từ + ví dụ song ngữ đã căn chỉnh trong `lang/<base>.json` +
 `lang/<target>.json` (câu tự nhiên, ngắn gọn). Ứng dụng không tải `drills.json`
 (22 MB) khi khởi động; file vẫn giữ cho pipeline/legacy test. Câu cũ ôn sau 1/3/7 ngày được trộn vào bài mới. Nút **🎧 Nghe bài này**
 phát lại cùng bộ bài ở chế độ thụ động (Android chạy nền qua `AudioLearningService`).

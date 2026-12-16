@@ -388,8 +388,8 @@ async function testPurePlaylistAndSteps() {
   const slowThree = AP.buildSteps(list[0], { preset: 'quick', order: 'target_first', targetRepeat: 3, speed: 1.0 });
   assert.deepStrictEqual(
     Array.from(slowThree.map((s) => s.speed)),
-    [1.0, 0.75, undefined, 0.75],
-    'target_first x3: first read normal, repeats slower, primary meaning unchanged'
+    [1.0, 0.75, undefined, 0.55],
+    'target_first x3: normal, slow, slower; primary meaning unchanged'
   );
   const targetOnly = AP.buildSteps(list[0], { preset: 'target_only', speed: 1.0 });
   assert(targetOnly.every((s) => s.lang === 'en'), 'target_only never emits base-language audio');
