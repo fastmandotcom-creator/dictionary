@@ -332,6 +332,31 @@ async function batchTests() {
   console.log('OK  answer read 3x: normal 1.0, slow 0.75, slower 0.55');
 }
 
+  // Keyboard users: the cue is a button, so Enter and Space must replay it.
+  {
+    const { win, els } = buildSandbox();
+    await wait(80);
+    for (let i = 0; i < 150 && els['pm-home'].classList.contains('hidden'); i++) await wait(20);
+    els['pm-safety-ok'].dispatch('click');
+    const spoken = [];
+    win.TTS.speak = (t, l) => { spoken.push(t); return Promise.resolve({ ok: true }); };
+    els['pm-start'].dispatch('click');
+    await wait(10);
+    const cue = els['pm-cue'].textContent;
+    const before = spoken.length;
+    els['pm-cue'].dispatch('keydown', { key: 'Enter' });
+    await wait(5);
+    assert.strictEqual(spoken.length, before + 1, 'Enter replays the cue');
+    assert.strictEqual(spoken[spoken.length - 1], cue, 'replays the visible cue');
+    els['pm-cue'].dispatch('keydown', { key: ' ' });
+    await wait(5);
+    assert.strictEqual(spoken.length, before + 2, 'Space replays the cue');
+    els['pm-cue'].dispatch('keydown', { key: 'a' });
+    await wait(5);
+    assert.strictEqual(spoken.length, before + 2, 'other keys do nothing');
+    console.log('OK  cue is keyboard accessible (Enter / Space)');
+  }
+
   // Stale audio callbacks: a superseded TTS completion must never start the
   // countdown (or reveal) for the item that is now on screen.
   {

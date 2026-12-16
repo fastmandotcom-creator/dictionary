@@ -304,9 +304,8 @@
     Object.keys(progress.items || {}).forEach(function (id) {
       var rec = progress.items[id];
       if (!rec || !rec.due || rec.due > today || freshIds[id]) return;
-      for (var j = 0; j < data.pool.length; j++) {
-        if (data.pool[j].id === id) { review.push(data.pool[j]); break; }
-      }
+      var found = data.byId[id];
+      if (found) review.push(found);
     });
     review.sort(function (a, b) {
       var da = progress.items[a.id].due || "", db = progress.items[b.id].due || "";
@@ -633,6 +632,8 @@
     if (window.MicAsr && window.MicAsr.stop && micActive) {
       try { window.MicAsr.stop(); } catch (e) {}
       micActive = false;
+      micToken++; // ignore the recognizer's final callback after reveal
+      if (els["pm-mic"]) els["pm-mic"].textContent = "🎤 Nói thử";
     }
     session.phase = "answer";
     show(els["pm-silence"], false);
@@ -1035,6 +1036,15 @@
       var q = current();
       if (q) speak(stageCue(q), baseLang(), practiceSpeed());
     });
+    if (els["pm-cue"] && els["pm-cue"].addEventListener) {
+      els["pm-cue"].addEventListener("keydown", function (ev) {
+        var k = ev && (ev.key || ev.keyCode);
+        if (k !== "Enter" && k !== " " && k !== "Spacebar" && k !== 13 && k !== 32) return;
+        if (ev.preventDefault) ev.preventDefault();
+        var q = current();
+        if (q) speak(stageCue(q), baseLang(), practiceSpeed());
+      });
+    }
     click("pm-mic", toggleMic);
     click("pm-reveal", reveal);
     click("pm-continue", continueStage);
