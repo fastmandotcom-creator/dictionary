@@ -61,13 +61,37 @@ function runStoreTest(kind) {
   const sandbox = { window: {}, localStorage: makeLocalStorage() };
   sandbox.window = sandbox; // `window.SrsStore` set on the sandbox
   if (kind === 'idb') sandbox.window.indexedDB = fakeIndexedDB();
-  else delete sandbox.window.indexedDB;
+  else if (kind === 'broken-idb') {
+    // Present but unusable, like private mode or a corrupted database.
+    sandbox.window.indexedDB = {
+      open: () => {
+        const req = {};
+        setImmediate(() => req.onerror && req.onerror());
+        return req;
+      },
+    };
+  } else delete sandbox.window.indexedDB;
   vm.createContext(sandbox);
   vm.runInContext(SRC, sandbox, { filename: 'srs-store.js' });
   return sandbox.window.SrsStore;
 }
 
 (async () => {
+  // --- IndexedDB fails at runtime -> degrade to localStorage --------------
+  {
+    const store = runStoreTest('broken-idb');
+    assert.strictEqual(store.backend, 'indexeddb', 'optimistic until it fails');
+    let got;
+    try { got = await store.get('pair1'); } catch (e) { got = null; }
+    assert.strictEqual(JSON.stringify(got), '{}', 'get falls back to localStorage instead of rejecting');
+    assert.strictEqual(store.backend, 'localstorage', 'backend degraded after the failure');
+    assert.strictEqual(store.available, false, 'availability reflects the fallback');
+    await store.set('pair1', { A: { due: '2026-12-01' } });
+    const again = await store.get('pair1');
+    assert.strictEqual(again.A.due, '2026-12-01', 'writes go to localStorage after the fallback');
+    console.log('OK  broken IndexedDB degrades to localStorage (no data loss)');
+  }
+
   // --- localStorage backend ------------------------------------------------
   {
     const store = runStoreTest('localstorage');

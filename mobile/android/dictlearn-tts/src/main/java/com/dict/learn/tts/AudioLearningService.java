@@ -348,7 +348,7 @@ public final class AudioLearningService extends Service {
             lastCompletedConceptId = "";
             errorCode = "";
             resumeAfterTransientFocusLoss = false;
-            sleepDeadlineMs = sleepMinutes > 0 ? (System.currentTimeMillis() + sleepMinutes * 60_000L) : 0L;
+            sleepDeadlineMs = AudioQueueModels.sleepDeadlineMs(sleepMinutes, System.currentTimeMillis());
             serviceStopped = false;
 
             if (requestFocusLocked()) {
@@ -482,8 +482,7 @@ public final class AudioLearningService extends Service {
                 this.config = nextConfig;
             }
             if (sleepMinutes != null) {
-                int mins = sleepMinutes;
-                this.sleepDeadlineMs = mins > 0 ? (System.currentTimeMillis() + mins * 60_000L) : 0L;
+                this.sleepDeadlineMs = AudioQueueModels.sleepDeadlineMs(sleepMinutes, System.currentTimeMillis());
             }
             stateLock.notifyAll();
         }
@@ -672,7 +671,7 @@ public final class AudioLearningService extends Service {
                     releaseWakeLockLocked();
                     unregisterNoisyReceiverSafe();
                     abandonFocusLocked();
-                } else if (sleepDeadlineMs > 0L && System.currentTimeMillis() >= sleepDeadlineMs) {
+                } else if (AudioQueueModels.sleepExpired(sleepDeadlineMs, System.currentTimeMillis())) {
                     sleptOut = true;
                     sleepDeadlineMs = 0L;
                     playState = STATE_PAUSED;

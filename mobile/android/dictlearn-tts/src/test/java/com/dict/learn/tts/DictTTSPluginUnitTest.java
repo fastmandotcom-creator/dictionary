@@ -33,6 +33,37 @@ public class DictTTSPluginUnitTest {
     }
 
     @Test
+    public void sleepTimer_deadlineAndExpiry() {
+        long now = 1_000_000L;
+        assertEquals(0L, AudioQueueModels.sleepDeadlineMs(0, now));
+        assertEquals(0L, AudioQueueModels.sleepDeadlineMs(-5, now));
+        assertEquals(now + 10 * 60_000L, AudioQueueModels.sleepDeadlineMs(10, now));
+        assertFalse(AudioQueueModels.sleepExpired(0L, now));
+        assertFalse(AudioQueueModels.sleepExpired(now + 1, now));
+        assertTrue(AudioQueueModels.sleepExpired(now, now));
+        assertTrue(AudioQueueModels.sleepExpired(now - 1, now));
+    }
+
+    @Test
+    public void buildSteps_threeTargetPasses_keepOrderAndSlowDown() {
+        AudioTrackItem track = new AudioTrackItem(
+            "HELLO", "hello", "xin chào", "", "", "Hello there.", "Xin chào.",
+            "en", "vi", java.util.Collections.emptyList()
+        );
+        AudioConfig cfg = new AudioConfig("deep", "base_first", 3, 1.0f, "none", false, false);
+        List<UtteranceStep> steps = AudioQueueModels.buildSteps(track, cfg);
+        List<String> roles = new java.util.ArrayList<>();
+        for (UtteranceStep step : steps) roles.add(step.role);
+        assertEquals(
+            java.util.Arrays.asList("meaning", "word", "repeat", "repeat", "ex_base", "ex_target", "ex_target", "ex_target"),
+            roles
+        );
+        assertEquals(AudioQueueModels.repeatSpeed(1, 1.0f), steps.get(2).speed, 0f);
+        assertEquals(AudioQueueModels.repeatSpeed(2, 1.0f), steps.get(3).speed, 0f);
+        assertTrue("third pass is slower", steps.get(3).speed < steps.get(2).speed);
+    }
+
+    @Test
     public void nativeLocale_keepsWorldAccentVariants() {
         assertEquals("en-GB", TtsSynthesizer.nativeLocale("en-GB"));
         assertEquals("en-AU", TtsSynthesizer.nativeLocale("en_au"));

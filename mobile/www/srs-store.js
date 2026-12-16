@@ -22,18 +22,34 @@
 
   var hasIDB = (typeof window !== 'undefined') && !!window.indexedDB;
   var db = null;
+  var api = null; // window.SrsStore, assigned at the end
+
+  // IndexedDB can be present but unusable (private mode, corrupted database,
+  // quota errors). Degrade to localStorage instead of losing progress: the
+  // active API switches backends and keeps working for the rest of the session.
+  function degrade() {
+    hasIDB = false;
+    db = null;
+    if (!api) return;
+    api.available = false;
+    api.backend = 'localstorage';
+    api.get = lsGet;
+    api.set = lsSet;
+    api.clear = lsClear;
+  }
 
   function open() {
     if (db || !hasIDB) return Promise.resolve(db);
-    return new Promise(function (resolve, reject) {
-      var req = window.indexedDB.open(DB_NAME, 1);
+    return new Promise(function (resolve) {
+      var req;
+      try { req = window.indexedDB.open(DB_NAME, 1); } catch (e) { degrade(); resolve(null); return; }
       req.onupgradeneeded = function () {
         if (!req.result.objectStoreNames.contains(STORE)) {
           req.result.createObjectStore(STORE, { keyPath: 'key' });
         }
       };
       req.onsuccess = function () { db = req.result; resolve(db); };
-      req.onerror = function () { reject(req.error); };
+      req.onerror = function () { degrade(); resolve(null); };
     });
   }
 
@@ -70,36 +86,42 @@
 
   function idbGet(key) {
     return open().then(function (d) {
-      if (!d) return Promise.resolve({});
+      if (!d) return lsGet(key);
       return new Promise(function (resolve) {
-        var tx = d.transaction(STORE, 'readonly');
-        var rq = tx.objectStore(STORE).get(key);
-        rq.onsuccess = function () { resolve(unwrapIdbRecord(rq.result)); };
-        rq.onerror = function () { resolve({}); };
+        try {
+          var tx = d.transaction(STORE, 'readonly');
+          var rq = tx.objectStore(STORE).get(key);
+          rq.onsuccess = function () { resolve(unwrapIdbRecord(rq.result)); };
+          rq.onerror = function () { resolve({}); };
+        } catch (e) { degrade(); resolve(lsGet(key)); }
       });
     });
   }
 
   function idbSet(key, obj) {
     return open().then(function (d) {
-      if (!d) return Promise.reject(new Error('indexeddb unavailable'));
-      return new Promise(function (resolve, reject) {
-        var tx = d.transaction(STORE, 'readwrite');
-        tx.objectStore(STORE).put({ key: key, value: obj });
-        tx.oncomplete = function () { resolve(); };
-        tx.onerror = function () { reject(tx.error); };
+      if (!d) return lsSet(key, obj);
+      return new Promise(function (resolve) {
+        try {
+          var tx = d.transaction(STORE, 'readwrite');
+          tx.objectStore(STORE).put({ key: key, value: obj });
+          tx.oncomplete = function () { resolve(); };
+          tx.onerror = function () { degrade(); lsSet(key, obj).then(resolve); };
+        } catch (e) { degrade(); lsSet(key, obj).then(resolve); }
       });
     });
   }
 
   function idbClear(key) {
     return open().then(function (d) {
-      if (!d) return Promise.reject(new Error('indexeddb unavailable'));
-      return new Promise(function (resolve, reject) {
-        var tx = d.transaction(STORE, 'readwrite');
-        tx.objectStore(STORE).delete(key);
-        tx.oncomplete = function () { resolve(); };
-        tx.onerror = function () { reject(tx.error); };
+      if (!d) return lsClear(key);
+      return new Promise(function (resolve) {
+        try {
+          var tx = d.transaction(STORE, 'readwrite');
+          tx.objectStore(STORE).delete(key);
+          tx.oncomplete = function () { resolve(); };
+          tx.onerror = function () { degrade(); lsClear(key).then(resolve); };
+        } catch (e) { degrade(); lsClear(key).then(resolve); }
       });
     });
   }
@@ -132,11 +154,12 @@
     return Promise.resolve();
   }
 
-  window.SrsStore = {
+  api = {
     available: hasIDB,
     get: hasIDB ? idbGet : lsGet,
     set: hasIDB ? idbSet : lsSet,
     clear: hasIDB ? idbClear : lsClear,
     backend: hasIDB ? 'indexeddb' : 'localstorage'
   };
+  window.SrsStore = api;
 })();

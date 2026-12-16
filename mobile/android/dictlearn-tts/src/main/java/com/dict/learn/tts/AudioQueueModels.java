@@ -214,6 +214,16 @@ public final class AudioQueueModels {
         return Math.max(0.50f, Math.min(1.50f, raw));
     }
 
+    /** Sleep timer deadline: 0 means "no timer", otherwise now + minutes. */
+    public static long sleepDeadlineMs(int minutes, long nowMs) {
+        return minutes > 0 ? nowMs + minutes * 60_000L : 0L;
+    }
+
+    /** A deadline in the past (or exactly reached) ends playback. */
+    public static boolean sleepExpired(long deadlineMs, long nowMs) {
+        return deadlineMs > 0L && nowMs >= deadlineMs;
+    }
+
     public static long scalePause(long baseMs, float speed) {
         float divisor = Math.max(0.85f, Math.min(1.25f, clampSpeed(speed)));
         long scaled = Math.round(baseMs / divisor);
