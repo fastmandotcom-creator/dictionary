@@ -55,6 +55,21 @@ public class DictTTSPluginUnitTest {
     }
 
     @Test
+    public void focusPolicy_noisyDisconnectDropsResume() {
+        // A call (transient loss) keeps the intent: playback resumes on gain.
+        assertTrue(FocusPolicy.afterPause(true, true));
+        // Unplugging headphones (noisy) is not transient: never auto-resume,
+        // otherwise the lesson would blast out of the speaker.
+        assertFalse(FocusPolicy.afterPause(false, true));
+        assertEquals(FocusPolicy.IGNORE,
+            FocusPolicy.focusAction(android.media.AudioManager.AUDIOFOCUS_GAIN,
+                false, FocusPolicy.afterPause(false, true)));
+        assertEquals(FocusPolicy.RESUME,
+            FocusPolicy.focusAction(android.media.AudioManager.AUDIOFOCUS_GAIN,
+                false, FocusPolicy.afterPause(true, true)));
+    }
+
+    @Test
     public void sleepTimer_deadlineAndExpiry() {
         long now = 1_000_000L;
         assertEquals(0L, AudioQueueModels.sleepDeadlineMs(0, now));

@@ -23,6 +23,15 @@ public final class FocusPolicy {
      * @param playing       playback is currently running
      * @param resumePending a transient loss was seen and playback is paused
      */
+    /**
+     * Resume intent after a pause: a transient focus loss keeps it (gain
+     * resumes), anything else - unplugging headphones, a real stop - drops it.
+     * Keeping it after a noisy disconnect would blast audio from the speaker.
+     */
+    public static boolean afterPause(boolean fromTransientFocusLoss, boolean resumePending) {
+        return fromTransientFocusLoss ? resumePending : false;
+    }
+
     public static int focusAction(int focusChange, boolean playing, boolean resumePending) {
         if (focusChange == AudioManager.AUDIOFOCUS_LOSS) return PAUSE;
         if (focusChange == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT

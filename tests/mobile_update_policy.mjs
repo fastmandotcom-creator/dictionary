@@ -307,6 +307,45 @@ async function main() {
     console.log('OK  clock skew does not suppress the update banner');
   }
 
+  // A corrupted SHA in update-info.json is passed to the native verifier
+  // (never silently dropped), so the install is refused.
+  {
+    const badSha = 'zz'.repeat(32);
+    const info = { schema: 1, version: '2.0.0', version_code: 10, minimum_safe_version_code: 0,
+      apk: 'dict-learn-v2.0.0-android.apk', sha256: badSha, size: 1000 };
+    const { win } = buildSandbox({ versionMeta: { version: '1.0.0', versionCode: 1 }, updateInfo: info });
+    const seen = [];
+    let installs = 0;
+    win.Capacitor = {
+      Plugins: {
+        DictUpdate: {
+          info: async () => ({ versionCode: 9, lastUpdateTime: 1000, unmetered: true }),
+          download: async (args) => {
+            seen.push(args.sha256);
+            if (args.sha256 !== 'abcd') throw new Error("The download's SHA-256 does not match GitHub's");
+            return { path: '/tmp/u.apk', sha256: args.sha256 };
+          },
+          install: async () => { installs++; return {}; },
+          addListener: () => ({ remove() {} }),
+        },
+        App: { getInfo: async () => ({ version: '1.0.0', build: '1' }) },
+      },
+      isPluginAvailable: (n) => Object.prototype.hasOwnProperty.call(win.Capacitor.Plugins, n),
+    };
+    win.AppUpdate._bindNative();
+    await win.AppUpdate.loadMeta();
+    const rel = await win.AppUpdate.check(true);
+    assert.ok(rel && rel.viaInfo, 'release comes from update-info.json');
+    assert.strictEqual(rel.sha256, badSha, 'corrupted digest is kept in the release');
+    const dl = win.document.getElementById('ub-dl');
+    const before = dl.textContent;
+    await win.AppUpdate.download(rel);
+    assert.ok(seen.length >= 1 && seen.every((x) => x === badSha), 'the native verifier receives the corrupted digest: ' + JSON.stringify(seen));
+    assert.strictEqual(installs, 0, 'install refused for a corrupted digest');
+    assert.strictEqual(dl.textContent, before, 'install button unchanged');
+    console.log('OK  corrupted update-info SHA is verified, never dropped');
+  }
+
   console.log('\nALL DUOSUB-STYLE UPDATE POLICY TESTS PASSED');
 }
 

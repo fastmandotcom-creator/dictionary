@@ -383,9 +383,8 @@ public final class AudioLearningService extends Service {
             if (STATE_IDLE.equals(playState) || STATE_PAUSED.equals(playState)) {
                 return;
             }
-            if (!fromTransientFocusLoss) {
-                resumeAfterTransientFocusLoss = false;
-            }
+            resumeAfterTransientFocusLoss =
+                FocusPolicy.afterPause(fromTransientFocusLoss, resumeAfterTransientFocusLoss);
             playState = STATE_PAUSED;
             epoch++;
             cancelInFlightLocked();
