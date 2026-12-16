@@ -326,7 +326,7 @@ public final class AudioLearningService extends Service {
     }
 
     public void startSession(List<AudioTrackItem> newTracks, int startIndex, AudioConfig newConfig, int sleepMinutes) {
-        if (newTracks == null || newTracks.isEmpty()) {
+        if (AudioQueueModels.nothingToPlay(newTracks)) {
             stopSession();
             return;
         }

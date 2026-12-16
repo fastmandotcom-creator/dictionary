@@ -346,6 +346,18 @@ async function main() {
     console.log('OK  corrupted update-info SHA is verified, never dropped');
   }
 
+  // update-info.json advertising an older version must fall back to the API.
+  {
+    const info = { schema: 1, version: '0.9.0', version_code: 1, minimum_safe_version_code: 0,
+      apk: 'old.apk', sha256: 'ab'.repeat(32), size: 1000 };
+    const latest = { tag_name: 'v2.0.0', name: 'x', html_url: 'u', assets: [{ name: 'a.apk', browser_download_url: 'd' }] };
+    const { win } = buildSandbox({ versionMeta: { version: '1.0.0', versionCode: 2 }, updateInfo: info, latestRelease: latest });
+    const rel = await win.AppUpdate.check(true);
+    assert.ok(rel && rel.version === '2.0.0', 'falls back to the API release: ' + JSON.stringify(rel));
+    assert.ok(!rel.viaInfo, 'the stale info file is not used');
+    console.log('OK  stale update-info.json falls back to the API');
+  }
+
   console.log('\nALL DUOSUB-STYLE UPDATE POLICY TESTS PASSED');
 }
 

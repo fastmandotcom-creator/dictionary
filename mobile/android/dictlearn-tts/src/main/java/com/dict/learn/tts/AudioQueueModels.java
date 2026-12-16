@@ -224,6 +224,11 @@ public final class AudioQueueModels {
         return deadlineMs > 0L && nowMs >= deadlineMs;
     }
 
+    /** An empty or null track list means there is nothing to play. */
+    public static boolean nothingToPlay(java.util.List<AudioTrackItem> tracks) {
+        return tracks == null || tracks.isEmpty();
+    }
+
     public static long scalePause(long baseMs, float speed) {
         float divisor = Math.max(0.85f, Math.min(1.25f, clampSpeed(speed)));
         long scaled = Math.round(baseMs / divisor);

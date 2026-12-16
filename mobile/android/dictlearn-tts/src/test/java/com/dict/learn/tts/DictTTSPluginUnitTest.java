@@ -70,6 +70,15 @@ public class DictTTSPluginUnitTest {
     }
 
     @Test
+    public void emptyQueue_isNothingToPlay() {
+        assertTrue(AudioQueueModels.nothingToPlay(null));
+        assertTrue(AudioQueueModels.nothingToPlay(java.util.Collections.emptyList()));
+        AudioTrackItem one = new AudioTrackItem(
+            "ID", "hi", "chào", "", "", "Hi.", "Chào.", "en", "vi", java.util.Collections.emptyList());
+        assertFalse(AudioQueueModels.nothingToPlay(java.util.Collections.singletonList(one)));
+    }
+
+    @Test
     public void sleepTimer_deadlineAndExpiry() {
         long now = 1_000_000L;
         assertEquals(0L, AudioQueueModels.sleepDeadlineMs(0, now));
