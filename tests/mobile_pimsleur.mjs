@@ -967,6 +967,85 @@ async function batchTests() {
     console.log('OK  lessons[] recorded on a failed attempt and updated on repeat');
   }
 
+  // Read-aloud path: muted and TTS-error still enter silence, and a hung
+  // engine is rescued by the fallback instead of blocking forever.
+  {
+    const { win, els } = buildSandbox();
+    await wait(80);
+    for (let i = 0; i < 150 && els['pm-home'].classList.contains('hidden'); i++) await wait(20);
+    els['pm-safety-ok'].dispatch('click');
+    let calls = 0;
+    win.TTS.speak = () => { calls++; return Promise.resolve({ ok: true }); };
+    win.localStorage.setItem('dict_pimsleur_muted', '1');
+    els['pm-start'].dispatch('click');
+    await wait(20);
+    assert.strictEqual(calls, 0, 'muted never calls TTS');
+    assert.ok(!els['pm-silence'].classList.contains('hidden'), 'muted enters silence');
+    els['pm-quit'].dispatch('click');
+    win.localStorage.removeItem('dict_pimsleur_muted');
+    win.TTS.speak = () => Promise.reject(new Error('engine down'));
+    els['pm-start'].dispatch('click');
+    await wait(20);
+    assert.ok(!els['pm-silence'].classList.contains('hidden'), 'TTS error still enters silence');
+    els['pm-quit'].dispatch('click');
+    win.TTS.speak = () => new Promise(() => {}); // engine never answers
+    els['pm-start'].dispatch('click');
+    await wait(100);
+    assert.ok(els['pm-silence'].classList.contains('hidden'), 'does not enter silence before the fallback');
+    await wait(2500);
+    assert.ok(!els['pm-silence'].classList.contains('hidden'), 'fallback enters silence after 2.4s');
+    console.log('OK  muted / TTS error / hung engine all reach silence');
+  }
+
+  // Switching language mid-session keeps the previous language's progress.
+  {
+    const { win, els } = buildSandbox();
+    await wait(80);
+    const untilHome = async () => {
+      for (let i = 0; i < 150 && els['pm-home'].classList.contains('hidden'); i++) await wait(20);
+      assert.ok(!els['pm-home'].classList.contains('hidden'), 'home visible');
+    };
+    await untilHome();
+    els['pm-safety-ok'].dispatch('click');
+    els['pm-start'].dispatch('click');
+    await wait(10);
+    async function gradeCurrent(ok) {
+      await wait(5);
+      els['pm-reveal'].dispatch('click');
+      els['pm-continue'].dispatch('click');
+      await wait(5);
+      els['pm-reveal'].dispatch('click');
+      (ok ? els['pm-right'] : els['pm-wrong']).dispatch('click');
+      await wait(5);
+    }
+    await gradeCurrent(true);
+    await gradeCurrent(true);
+    await wait(50); // let the store writes settle
+    const enStore = await win.SrsStore.get('dict_pimsleur_v1_vi_en');
+    assert.ok(enStore.items, 'vi/en store exists');
+    assert.strictEqual(Object.keys(enStore.items).length, 2, 'vi/en progress saved');
+    // Switch the target language away.
+    els['pm-settings-open'].dispatch('click');
+    els['pm-target'].value = 'ja';
+    els['pm-target'].dispatch('change');
+    await untilHome();
+    const jaStore = await win.SrsStore.get('dict_pimsleur_v1_vi_ja');
+    assert.strictEqual(Object.keys(jaStore.items || {}).length, 0, 'the new pair starts empty');
+    // Switch back: the old progress and the resume position must survive.
+    els['pm-settings-open'].dispatch('click');
+    els['pm-target'].value = 'en';
+    els['pm-target'].dispatch('change');
+    await untilHome();
+    const enAgain = await win.SrsStore.get('dict_pimsleur_v1_vi_en');
+    assert.ok(enAgain.items, 'vi/en store still exists');
+    assert.strictEqual(Object.keys(enAgain.items).length, 2, 'vi/en progress intact');
+    assert.ok(els['pm-start'].textContent.includes('Học tiếp'), 'resume offered: ' + els['pm-start'].textContent);
+    els['pm-start'].dispatch('click');
+    await wait(10);
+    assert.ok(els['pm-counter'].textContent.startsWith('3 /'), 'resumed at item 3: ' + els['pm-counter'].textContent);
+    console.log('OK  language switch keeps the previous pair progress');
+  }
+
   console.log('\nALL PIMSLEUR MODE TESTS PASSED');
 }
 main().catch((e) => { console.error('FAIL', e); process.exit(1); });
