@@ -334,6 +334,38 @@ async function batchTests() {
   console.log('OK  answer read 3x: normal 1.0, slow 0.75, slower 0.55');
 }
 
+  // Web-fallback chain: jumping to another track mid-sequence must cancel the
+  // old chain, even when its in-flight TTS promise resolves afterwards.
+  {
+    const { win, els } = buildSandbox();
+    await wait(80);
+    for (let i = 0; i < 150 && els['pm-home'].classList.contains('hidden'); i++) await wait(20);
+    els['pm-safety-ok'].dispatch('click');
+    const pending = [];
+    const speaks = [];
+    win.TTS.speak = (t, l) => {
+      speaks.push(t);
+      return new Promise((r) => pending.push(() => r({ ok: true })));
+    };
+    win.TTS.cancel = () => {};
+    els['pm-listen'].dispatch('click'); // web fallback: no native audio bridge
+    await wait(5);
+    assert.strictEqual(pending.length, 1, 'chain speaks step 0');
+    const oldTarget = win.Pimsleur.session().queue[0].item.we;
+    const countTarget = () => speaks.filter((x) => x === oldTarget).length;
+    pending[0]();
+    await wait(950); // the 900ms gap schedules the next step
+    assert.strictEqual(pending.length, 2, 'chain speaks step 1');
+    const targetBefore = countTarget();
+    els['pm-listen-next'].dispatch('click'); // jump: token invalidated
+    await wait(5);
+    assert.strictEqual(pending.length, 3, 'new chain starts for the new track');
+    pending[1](); // stale promise from the old chain resolves late
+    await wait(1100); // long enough for the old chain to speak again if unguarded
+    assert.strictEqual(countTarget(), targetBefore, 'stale chain plays no further audio');
+    console.log('OK  web-fallback chain is cancelled by the token on jump');
+  }
+
   // Native queue auto-advance while the listening screen is open: the deck
   // must follow the index the native service reports, not stay on the first.
   {
