@@ -293,6 +293,20 @@ async function main() {
     console.log('OK  install offered only for a verified download');
   }
 
+  // Clock moved backwards: the quiet window must not hide updates forever.
+  {
+    const T = 1000000000000;
+    const latest = { tag_name: 'v2.0.0', name: 'x', html_url: 'u', assets: [{ name: 'a.apk', browser_download_url: 'd' }] };
+    const { win, els, setNow } = buildSandbox({ versionMeta: { version: '1.0.0', versionCode: 1 }, latestRelease: latest, nowMs: T });
+    await win.AppUpdate.check(true); // manual: shows and records shownAt = T
+    assert.ok(!els['update-banner'].classList.contains('hidden'), 'banner shown first');
+    setNow(T - 60 * 60 * 1000); // the device clock jumps back an hour
+    const rel = await win.AppUpdate.check(false);
+    assert.ok(rel, 'a newer version is still surfaced');
+    assert.ok(!els['update-banner'].classList.contains('hidden'), 'clock skew does not hide the banner');
+    console.log('OK  clock skew does not suppress the update banner');
+  }
+
   console.log('\nALL DUOSUB-STYLE UPDATE POLICY TESTS PASSED');
 }
 

@@ -33,6 +33,28 @@ public class DictTTSPluginUnitTest {
     }
 
     @Test
+    public void focusPolicy_transientLossKeepsProgress() {
+        // A call or notification: pause but remember to resume.
+        assertEquals(FocusPolicy.PAUSE_RESUMABLE,
+            FocusPolicy.focusAction(android.media.AudioManager.AUDIOFOCUS_LOSS_TRANSIENT, true, false));
+        assertEquals(FocusPolicy.PAUSE_RESUMABLE,
+            FocusPolicy.focusAction(android.media.AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK, true, false));
+        // Gain after a transient loss resumes exactly once.
+        assertEquals(FocusPolicy.RESUME,
+            FocusPolicy.focusAction(android.media.AudioManager.AUDIOFOCUS_GAIN, false, true));
+        assertEquals(FocusPolicy.IGNORE,
+            FocusPolicy.focusAction(android.media.AudioManager.AUDIOFOCUS_GAIN, true, true));
+        assertEquals(FocusPolicy.IGNORE,
+            FocusPolicy.focusAction(android.media.AudioManager.AUDIOFOCUS_GAIN, false, false));
+        // Permanent loss drops the resume intent; a transient loss while paused
+        // does not invent one.
+        assertEquals(FocusPolicy.PAUSE,
+            FocusPolicy.focusAction(android.media.AudioManager.AUDIOFOCUS_LOSS, true, true));
+        assertEquals(FocusPolicy.PAUSE,
+            FocusPolicy.focusAction(android.media.AudioManager.AUDIOFOCUS_LOSS_TRANSIENT, false, false));
+    }
+
+    @Test
     public void sleepTimer_deadlineAndExpiry() {
         long now = 1_000_000L;
         assertEquals(0L, AudioQueueModels.sleepDeadlineMs(0, now));

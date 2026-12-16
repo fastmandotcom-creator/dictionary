@@ -272,7 +272,10 @@
       var now = Date.now();
       try {
         localStorage.setItem(LS_REMVER, update.version);
-        localStorage.setItem(LS_REMOWN, String(now));
+        // Never move the recorded time backwards: a clock that jumped back
+        // must not shorten the quiet window (or hide the banner just shown).
+        var prevShown = parseInt(localStorage.getItem(LS_REMOWN) || "0", 10);
+        if (!(prevShown > now)) localStorage.setItem(LS_REMOWN, String(now));
         if (update.critical && parseInt(localStorage.getItem(LS_SEC) || "0", 10) !== update.securityFixCode) {
           localStorage.setItem(LS_SEC, String(update.securityFixCode));
           localStorage.setItem(LS_SECSINCE, String(now));

@@ -209,25 +209,20 @@ public final class AudioLearningService extends Service {
     };
 
     private final AudioManager.OnAudioFocusChangeListener focusListener = focusChange -> {
-        if (focusChange == AudioManager.AUDIOFOCUS_LOSS) {
-            pausePlayback(false);
-        } else if (focusChange == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT
-            || focusChange == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK) {
-            synchronized (stateLock) {
-                if (STATE_PLAYING.equals(playState)) {
-                    resumeAfterTransientFocusLoss = true;
-                }
-            }
-            pausePlayback(true);
-        } else if (focusChange == AudioManager.AUDIOFOCUS_GAIN) {
-            boolean shouldResume;
-            synchronized (stateLock) {
-                shouldResume = resumeAfterTransientFocusLoss && STATE_PAUSED.equals(playState);
+        int action;
+        synchronized (stateLock) {
+            action = FocusPolicy.focusAction(
+                focusChange, STATE_PLAYING.equals(playState), resumeAfterTransientFocusLoss);
+            if (action == FocusPolicy.PAUSE_RESUMABLE) {
+                resumeAfterTransientFocusLoss = true;
+            } else if (focusChange == AudioManager.AUDIOFOCUS_GAIN) {
                 resumeAfterTransientFocusLoss = false;
             }
-            if (shouldResume) {
-                resumePlayback();
-            }
+        }
+        if (action == FocusPolicy.PAUSE || action == FocusPolicy.PAUSE_RESUMABLE) {
+            pausePlayback(action == FocusPolicy.PAUSE_RESUMABLE);
+        } else if (action == FocusPolicy.RESUME) {
+            resumePlayback();
         }
     };
 
