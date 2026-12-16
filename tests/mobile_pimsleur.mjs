@@ -366,6 +366,38 @@ async function batchTests() {
     console.log('OK  web-fallback chain is cancelled by the token on jump');
   }
 
+  // Sleep timer: when the deadline passes mid-chain, the chain stops, the
+  // playback state pauses and the user is told, with no further audio.
+  {
+    const { win, els } = buildSandbox();
+    await wait(80);
+    for (let i = 0; i < 150 && els['pm-home'].classList.contains('hidden'); i++) await wait(20);
+    els['pm-safety-ok'].dispatch('click');
+    const pending = [];
+    win.TTS.speak = () => new Promise((r) => pending.push(() => r({ ok: true })));
+    win.TTS.cancel = () => {};
+    const realNow = win.Date.now;
+    els['pm-listen'].dispatch('click'); // chain starts, no deadline yet
+    await wait(5);
+    assert.strictEqual(pending.length, 1, 'chain speaks step 0');
+    // Arm a 10 minute sleep timer, then fast-forward the clock past it.
+    els['pm-listen-sleep'].value = '10';
+    els['pm-listen-sleep'].dispatch('change');
+    pending[0](); // schedules the next step in 900ms
+    win.Date.now = () => realNow() + 11 * 60000;
+    try {
+      await wait(950); // next step runs and must notice the expired deadline
+    } finally {
+      win.Date.now = realNow;
+    }
+    assert.strictEqual(win.Pimsleur.listenPhase(), 'paused', 'deadline pauses playback');
+    assert.ok(els['pm-toast'].textContent.includes('hẹn giờ tắt'), 'user is told: ' + els['pm-toast'].textContent);
+    assert.strictEqual(pending.length, 1, 'no further audio from the chain');
+    await wait(500);
+    assert.strictEqual(pending.length, 1, 'still silent after the pause');
+    console.log('OK  sleep timer cuts the chain and pauses');
+  }
+
   // Native queue auto-advance while the listening screen is open: the deck
   // must follow the index the native service reports, not stay on the first.
   {
