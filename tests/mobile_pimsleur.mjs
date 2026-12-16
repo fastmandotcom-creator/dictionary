@@ -1046,6 +1046,81 @@ async function batchTests() {
     console.log('OK  language switch keeps the previous pair progress');
   }
 
+  // A mic transcript that arrives after the item changed must be ignored.
+  {
+    const { win, els } = buildSandbox();
+    await wait(80);
+    for (let i = 0; i < 150 && els['pm-home'].classList.contains('hidden'); i++) await wait(20);
+    els['pm-safety-ok'].dispatch('click');
+    els['pm-start'].dispatch('click');
+    await wait(10);
+    async function gradeCurrent(ok) {
+      await wait(5);
+      els['pm-reveal'].dispatch('click');
+      els['pm-continue'].dispatch('click');
+      await wait(5);
+      els['pm-reveal'].dispatch('click');
+      (ok ? els['pm-right'] : els['pm-wrong']).dispatch('click');
+      await wait(5);
+    }
+    let micCb = null;
+    win.MicAsr = { supported: true, start: (input, lang, cb) => { micCb = cb; }, stop: () => {} };
+    els['pm-mic'].dispatch('click');
+    assert.ok(micCb, 'recognizer started');
+    // Layer 1: the mic token. Revealing stops the recognizer and invalidates
+    // its callback even though the item and stage are unchanged.
+    els['pm-reveal'].dispatch('click');
+    const word = win.Pimsleur.session().queue[0].item.we;
+    els['pm-mic-note'].textContent = '';
+    micCb({ final: word });
+    await wait(10);
+    assert.strictEqual(els['pm-mic-note'].textContent, '', 'late transcript after reveal ignored');
+    // Layer 2: the item identity. Record at the sentence answer, then grade:
+    // no reveal happens afterwards, so the token is NOT bumped and only the
+    // item guard can reject the late transcript.
+    els['pm-continue'].dispatch('click');
+    await wait(5);
+    els['pm-reveal'].dispatch('click');
+    await wait(5);
+    els['pm-mic'].dispatch('click');
+    assert.ok(micCb, 'second recognizer started');
+    const micCb2 = micCb;
+    els['pm-right'].dispatch('click');
+    await wait(5);
+    const st = win.Pimsleur.session();
+    const q = st.queue[st.pos];
+    const expected = st.stage === 0 ? q.item.we : q.item.s;
+    assert.strictEqual(els['pm-mic-note'].textContent, '', 'note cleared for the new item');
+    micCb2({ final: expected });
+    await wait(10);
+    assert.strictEqual(els['pm-mic-note'].textContent, '', 'late transcript ignored after the item changed');
+    console.log('OK  late mic transcripts ignored (token + item guards)');
+  }
+
+  // Advancing during silence is ignored and never leaks the previous answer.
+  {
+    const { win, els } = buildSandbox();
+    await wait(80);
+    for (let i = 0; i < 150 && els['pm-home'].classList.contains('hidden'); i++) await wait(20);
+    els['pm-safety-ok'].dispatch('click');
+    els['pm-start'].dispatch('click');
+    await wait(10);
+    assert.ok(!els['pm-silence'].classList.contains('hidden'), 'in silence');
+    const cue = els['pm-cue'].textContent;
+    els['pm-skip'].dispatch('click');     // would mark known and advance
+    els['pm-right'].dispatch('click');    // would grade
+    els['pm-continue'].dispatch('click'); // would jump to the sentence
+    await wait(10);
+    assert.ok(els['pm-answer'].classList.contains('hidden'), 'answer still hidden');
+    assert.ok(els['pm-counter'].textContent.startsWith('1 /'), 'still on the same item');
+    assert.strictEqual(els['pm-cue'].textContent, cue, 'cue unchanged');
+    await wait(3300); // the silence timer fires naturally
+    assert.ok(!els['pm-answer'].classList.contains('hidden'), 'silence reveals the current answer');
+    assert.strictEqual(els['pm-answer-text'].textContent, win.Pimsleur.session().queue[0].item.we,
+      'revealed answer belongs to the current item');
+    console.log('OK  actions during silence are ignored; reveal stays on the current item');
+  }
+
   console.log('\nALL PIMSLEUR MODE TESTS PASSED');
 }
 main().catch((e) => { console.error('FAIL', e); process.exit(1); });
