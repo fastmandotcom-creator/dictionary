@@ -213,7 +213,7 @@ async function main() {
   const firstListen = win.Pimsleur.session().queue[0].item;
   els['pm-listen'].dispatch('click');
   assert.strictEqual(els['pm-listen-line'].textContent, firstListen.wv, 'listening line = spoken VI word');
-  assert.strictEqual(els['pm-listen-meaning'].textContent, firstListen.wv, 'meaning is the only label kept');
+  assert.ok(els['pm-listen-meaning'].classList.contains('hidden'), 'duplicate meaning hidden while the same line is spoken');
   // settings must return to the listening screen, not to home
   els['pm-settings-open'].dispatch('click');
   assert.ok(!els['pm-settings'].classList.contains('hidden'), 'settings open from listening');

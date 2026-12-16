@@ -683,11 +683,12 @@
     .pm-progress { height: 0.45rem; border-radius: 1rem; background: var(--line);
       overflow: hidden; margin: 0.4rem 0 1.4rem; }
     .pm-progress > div { height: 100%; background: var(--accent); width: 0; transition: width 0.3s; }
-    .pm-primary { width: 100%; min-height: 3.4rem; border-radius: 0.95rem; background: var(--accent);
-      color: #fff; font-weight: 800; font-size: 1.05rem; margin-top: 0.3rem; }
-    .pm-secondary { min-height: 2.9rem; padding: 0.5rem 1rem; border-radius: 0.85rem;
-      background: var(--accent-soft); color: var(--text); border: 0;
-      font-weight: 700; }
+    /* Equal size and height; only colour separates primary from secondary. */
+    .pm-primary, .pm-secondary { min-height: 3.4rem; border-radius: 0.95rem;
+      font-size: 1.05rem; font-weight: 800; }
+    .pm-primary { width: 100%; background: var(--accent); color: #fff; margin-top: 0.3rem; }
+    .pm-secondary { padding: 0.5rem 1rem; background: var(--accent-soft);
+      color: var(--text); border: 0; }
     .pm-step-top { display: flex; justify-content: space-between; align-items: center;
       color: var(--sub); font-size: 0.85rem; margin-bottom: 1.2rem; }
     .pm-cue { font-size: 1.7rem; line-height: 1.35; font-weight: 700; margin: 0.6rem 0 0.4rem;

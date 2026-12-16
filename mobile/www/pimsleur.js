@@ -53,7 +53,7 @@
   var micMatched = false;
   var lastBack = 0;
   var toastTimer = null;
-  var listening = { playing: false, index: 0, token: 0, nativeStarted: false, speed: 1 };
+  var listening = { playing: false, index: 0, token: 0, nativeStarted: false, speed: 1, meaning: "" };
 
   function pad(n) { return String(n).padStart(2, "0"); }
   function todayISO() {
@@ -796,8 +796,17 @@
     var v = els["pm-listen-sleep"] ? parseInt(els["pm-listen-sleep"].value, 10) : 0;
     return isFinite(v) && v > 0 ? v : 0;
   }
-  function showListenLine(role, line) {
+  // The live line and the meaning must never show the same text twice.
+  function setListenTexts(line, meaning) {
     text(els["pm-listen-line"], line || "");
+    var m = els["pm-listen-meaning"];
+    if (!m) return;
+    var same = !!meaning && String(line || "").trim() === String(meaning).trim();
+    text(m, same || !meaning ? "" : meaning);
+    show(m, !!meaning && !same);
+  }
+  function showListenLine(line) {
+    setListenTexts(line, listening.meaning);
   }
   function renderListen() {
     var list = listenList();
@@ -805,8 +814,8 @@
     var idx = listening.index % list.length;
     var it = list[idx].item;
     text(els["pm-listen-counter"], (idx + 1) + " / " + list.length);
-    text(els["pm-listen-line"], it.we || it.s);
-    text(els["pm-listen-meaning"], it.wv || it.h);
+    listening.meaning = it.wv || it.h;
+    setListenTexts(it.we || it.s, listening.meaning);
     if (els["pm-listen-toggle"]) els["pm-listen-toggle"].textContent = listening.playing ? "Tạm dừng" : "Phát";
   }
   function openListen() {
@@ -821,7 +830,7 @@
     readingSpeed();
     renderListen();
     var first = listenList()[0];
-    showListenLine("meaning", first ? (first.item.wv || first.item.h) : "");
+    showListenLine(first ? (first.item.wv || first.item.h) : "");
     listenPlay();
   }
   function listenPlay() {
@@ -879,8 +888,8 @@
     listening.nativeStarted = false;
     listening.index = 0;
     listening.sleepAt = 0;
-    text(els["pm-listen-line"], "");
-    text(els["pm-listen-meaning"], "");
+    listening.meaning = "";
+    setListenTexts("", "");
   }
   function listenToggle() {
     if (listening.playing) listenPause(); else listenPlay();
@@ -937,7 +946,7 @@
         return;
       }
       var st = steps[i];
-      showListenLine(st.role, st.t);
+      showListenLine(st.t);
       speakAwait(st.t, st.l, st.sp).then(function () {
         if (!listening.playing || token !== listening.token) return;
         later(function () { run(i + 1); }, st.gap);
@@ -1051,8 +1060,8 @@
         window.TTS.audio.onState(function (st) {
           if (!st || !els["pm-listen-screen"] || els["pm-listen-screen"].classList.contains("hidden")) return;
           if (typeof st.index === "number" && st.index >= 0) listening.index = st.index;
-          if (st.meaning) text(els["pm-listen-meaning"], st.meaning);
-          if (st.stepText || st.stepRole) showListenLine(st.stepRole, st.stepText);
+          if (st.meaning) listening.meaning = st.meaning;
+          if (st.stepText) showListenLine(st.stepText);
           if (st.total) text(els["pm-listen-counter"], ((st.index || 0) + 1) + " / " + st.total);
           if (st.status) {
             listening.playing = st.status === "playing" || st.status === "loading";
