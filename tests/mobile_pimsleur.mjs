@@ -64,6 +64,7 @@ function buildSandbox(afterLibs) {
   IDS.forEach((id) => (els[id] = new El(id)));
   const body = new El('body');
   body.classList.add('pimsleur-mode');
+  const listeners = {};
   const doc = {
     _els: els,
     getElementById: (id) => els[id] || null,
@@ -71,7 +72,7 @@ function buildSandbox(afterLibs) {
     createTextNode: (t) => ({ nodeValue: t }),
     querySelector: () => null,
     querySelectorAll: () => [],
-    addEventListener: () => {},
+    addEventListener: (t, f) => { (listeners[t] = listeners[t] || []).push(f); },
     body,
   };
   const storage = (() => {
@@ -103,7 +104,7 @@ function buildSandbox(afterLibs) {
   // deterministic TTS: no speech engine timing in the test
   win.TTS.speak = () => Promise.resolve({ ok: true, result: 'spoken', engine: 'test' });
   win.TTS.cancel = () => {};
-  return { win, els, body, doc };
+  return { win, els, body, doc, listeners };
 }
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -1239,6 +1240,71 @@ async function batchTests() {
       win.Date.now = realNow;
     }
     console.log('OK  sleep deadline survives pause/play');
+  }
+
+  // Listening navigation: prev/next wrap around and the deck follows.
+  {
+    const { win, els } = buildSandbox();
+    await wait(80);
+    for (let i = 0; i < 150 && els['pm-home'].classList.contains('hidden'); i++) await wait(20);
+    els['pm-safety-ok'].dispatch('click');
+    win.TTS.speak = () => new Promise(() => {}); // hold the chain in place
+    win.TTS.cancel = () => {};
+    els['pm-listen'].dispatch('click');
+    await wait(5);
+    const total = win.Pimsleur.session().queue.length;
+    const list = win.Pimsleur.session().queue;
+    const deck = () => ({
+      word: els['pm-listen-word'].textContent,
+      counter: els['pm-listen-counter'].textContent,
+      index: list.findIndex((e) => (e.item.we || e.item.s) === els['pm-listen-word'].textContent),
+    });
+    assert.strictEqual(deck().counter, '1 / ' + total, 'starts on the first item');
+    assert.doesNotThrow(() => els['pm-listen-prev'].dispatch('click'), 'prev wraps without error');
+    assert.strictEqual(deck().counter, total + ' / ' + total, 'prev from the first wraps to the last');
+    assert.strictEqual(deck().index, total - 1, 'deck shows the last item');
+    assert.doesNotThrow(() => els['pm-listen-next'].dispatch('click'), 'next wraps without error');
+    assert.strictEqual(deck().counter, '1 / ' + total, 'next from the last wraps to the first');
+    assert.strictEqual(deck().index, 0, 'deck shows the first item');
+    els['pm-listen-next'].dispatch('click');
+    assert.strictEqual(deck().counter, '2 / ' + total, 'next moves forward');
+    assert.strictEqual(deck().index, 1, 'deck follows next');
+    els['pm-listen-prev'].dispatch('click');
+    assert.strictEqual(deck().index, 0, 'prev moves back');
+    console.log('OK  listening prev/next wrap around and the deck stays in sync');
+  }
+
+  // Android back button: leaves settings, listening and a lesson in order.
+  {
+    const { win, els, listeners } = buildSandbox();
+    await wait(80);
+    for (let i = 0; i < 150 && els['pm-home'].classList.contains('hidden'); i++) await wait(20);
+    els['pm-safety-ok'].dispatch('click');
+    const back = () => (listeners.backbutton || []).forEach((f) => f({}));
+    assert.ok((listeners.backbutton || []).length === 1, 'back handler registered');
+    // 1) From settings: closes it and returns to the previous screen.
+    els['pm-settings-open'].dispatch('click');
+    back();
+    assert.strictEqual(win.Pimsleur.settingsPhase(), 'closed', 'back closes settings');
+    assert.ok(!els['pm-home'].classList.contains('hidden'), 'back returns to home');
+    // 2) From listening: stops playback and returns home.
+    els['pm-listen'].dispatch('click');
+    await wait(5);
+    back();
+    assert.strictEqual(win.Pimsleur.listenPhase(), 'idle', 'back stops listening');
+    assert.ok(els['pm-listen-screen'].classList.contains('hidden'), 'back closes the listening screen');
+    assert.ok(!els['pm-home'].classList.contains('hidden'), 'back goes home');
+    // 3) From a lesson: saves the resume and returns home.
+    els['pm-start'].dispatch('click');
+    await wait(10);
+    back();
+    assert.ok(els['pm-step'].classList.contains('hidden'), 'back leaves the lesson');
+    assert.ok(!els['pm-home'].classList.contains('hidden'), 'home after leaving the lesson');
+    assert.ok(win.Pimsleur.progress().resume, 'resume saved');
+    // 4) At home: first back only warns, a second one would exit.
+    back();
+    assert.ok(els['pm-toast'].textContent.includes('Nhấn lần nữa'), 'first back warns: ' + els['pm-toast'].textContent);
+    console.log('OK  Android back leaves settings, listening and lesson in order');
   }
 
   console.log('\nALL PIMSLEUR MODE TESTS PASSED');
