@@ -334,6 +334,83 @@ async function batchTests() {
   console.log('OK  answer read 3x: normal 1.0, slow 0.75, slower 0.55');
 }
 
+  // markLessonKnown: unlocks n lessons, schedules 60 days, drops the resume.
+  {
+    const { win, els } = buildSandbox();
+    await wait(80);
+    for (let i = 0; i < 150 && els['pm-home'].classList.contains('hidden'); i++) await wait(20);
+    els['pm-safety-ok'].dispatch('click');
+    els['pm-batch'].value = '2';
+    els['pm-batch'].dispatch('change');
+    const ids = win.Pimsleur.session().lessonIds;
+    assert.strictEqual(ids.length, 24, 'two lessons in the sitting');
+    // Leave a real resume entry behind, so the cleanup below is observable.
+    els['pm-start'].dispatch('click');
+    await wait(10);
+    els['pm-reveal'].dispatch('click');
+    els['pm-continue'].dispatch('click');
+    await wait(5);
+    els['pm-reveal'].dispatch('click');
+    els['pm-right'].dispatch('click');
+    await wait(5);
+    els['pm-quit'].dispatch('click');
+    assert.ok(win.Pimsleur.progress().resume, 'resume exists before mark-known');
+    els['pm-known'].dispatch('click'); // arm
+    assert.ok(els['pm-known'].textContent.includes('Chắc chắn'), 'first tap only arms');
+    assert.strictEqual((await win.SrsStore.get('dict_pimsleur_v1_vi_en')).unlocked, 0, 'armed tap changes nothing');
+    els['pm-known'].dispatch('click'); // confirm
+    const p = await win.SrsStore.get('dict_pimsleur_v1_vi_en');
+    assert.strictEqual(p.unlocked, 2, 'unlocks n lessons');
+    assert.ok(els['pm-kicker'].textContent.includes('BÀI 3'), 'home moves to lesson 3: ' + els['pm-kicker'].textContent);
+    const d = new Date(); d.setDate(d.getDate() + 60);
+    const due60 = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    ids.forEach((id) => {
+      assert.strictEqual(p.items[id].interval, 60, '60-day interval');
+      assert.strictEqual(p.items[id].due, due60, 'due in 60 days');
+    });
+    assert.strictEqual(p.resume, undefined, 'no resume entry is left behind');
+    console.log('OK  mark lesson known: n lessons, 60 days, no resume');
+  }
+
+  // Changing the n x 12 batch size mid-lesson keeps the current progress.
+  {
+    const { win, els } = buildSandbox();
+    await wait(80);
+    for (let i = 0; i < 150 && els['pm-home'].classList.contains('hidden'); i++) await wait(20);
+    els['pm-safety-ok'].dispatch('click');
+    els['pm-start'].dispatch('click');
+    await wait(10);
+    async function gradeCurrent(ok) {
+      await wait(5);
+      els['pm-reveal'].dispatch('click');
+      els['pm-continue'].dispatch('click');
+      await wait(5);
+      els['pm-reveal'].dispatch('click');
+      (ok ? els['pm-right'] : els['pm-wrong']).dispatch('click');
+      await wait(5);
+    }
+    await gradeCurrent(true);
+    await gradeCurrent(true);
+    const results = JSON.stringify(win.Pimsleur.session().results);
+    els['pm-settings-open'].dispatch('click');
+    els['pm-batch'].value = '3';
+    els['pm-batch'].dispatch('change');
+    els['pm-settings-close'].dispatch('click');
+    await wait(5);
+    assert.strictEqual(win.Pimsleur.session().pos, 2, 'position survives the change');
+    assert.ok(els['pm-counter'].textContent.startsWith('3 / 12'), 'still on the same queue: ' + els['pm-counter'].textContent);
+    els['pm-quit'].dispatch('click');
+    assert.strictEqual(els['pm-title'].textContent, '36 từ và câu hôm nay', 'home reflects the new batch');
+    assert.ok(els['pm-start'].textContent.includes('Học tiếp') && els['pm-start'].textContent.includes('/12'),
+      'resume keeps the in-progress queue: ' + els['pm-start'].textContent);
+    els['pm-start'].dispatch('click');
+    await wait(10);
+    assert.strictEqual(win.Pimsleur.session().queue.length, 12, 'resumed queue is the one in progress');
+    assert.strictEqual(win.Pimsleur.session().pos, 2, 'resumed at the same position');
+    assert.strictEqual(JSON.stringify(win.Pimsleur.session().results), results, 'graded results preserved');
+    console.log('OK  changing n x 12 mid-lesson keeps progress');
+  }
+
   // 80% gate after resume + review items do not skew the new-lesson score.
   {
     async function gradeCurrent(win, els, ok) {
