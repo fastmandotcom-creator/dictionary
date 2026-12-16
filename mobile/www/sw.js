@@ -9,7 +9,7 @@
  * Registered in index.html:
  *   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
  */
-const CACHE = 'dict-learn-v35'; // v35: 3 slow reads + n x 12 lesson size
+const CACHE = 'dict-learn-v36'; // v36: minimal labels, one live listening line
 
 // Core app shell (always cached; revalidated on each navigate)
 const SHELL = [

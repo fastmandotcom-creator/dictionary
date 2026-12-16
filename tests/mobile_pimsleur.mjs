@@ -43,20 +43,20 @@ class El {
 
 const IDS = [
   'pimsleur-screen', 'pm-safety', 'pm-safety-ok', 'pm-sound',
-  'pm-loading', 'pm-error', 'pm-home', 'pm-kicker', 'pm-title', 'pm-home-sub',
+  'pm-loading', 'pm-error', 'pm-home', 'pm-kicker', 'pm-title',
   'pm-progress-wrap', 'pm-progress-bar', 'pm-today', 'pm-streak', 'pm-start', 'pm-listen', 'pm-known',
   'pm-settings', 'pm-settings-open', 'pm-settings-close', 'pm-base', 'pm-target', 'pm-speed', 'pm-batch', 'pm-theme',
   'pm-mic-toggle', 'pm-reset', 'pm-retry',
-  'pm-step', 'pm-counter', 'pm-quit', 'pm-stage', 'pm-cue-wrap', 'pm-cue',
+  'pm-step', 'pm-counter', 'pm-quit', 'pm-cue-wrap', 'pm-cue',
   'pm-silence', 'pm-count', 'pm-mic',
   'pm-mic-note', 'pm-mic-input', 'pm-reveal', 'pm-answer', 'pm-answer-text',
   'pm-continue', 'pm-grade', 'pm-right', 'pm-hard', 'pm-wrong', 'pm-skip',
   'pm-done', 'pm-done-title', 'pm-done-sub',
   'pm-score-num', 'pm-next', 'pm-again', 'pm-home-btn',
-  'pm-listen-screen', 'pm-listen-counter', 'pm-listen-close', 'pm-listen-word',
-  'pm-listen-meaning', 'pm-listen-status', 'pm-listen-prev', 'pm-listen-toggle',
+  'pm-listen-screen', 'pm-listen-counter', 'pm-listen-close',
+  'pm-listen-meaning', 'pm-listen-prev', 'pm-listen-toggle',
   'pm-listen-next', 'pm-listen-speed', 'pm-listen-sleep',
-  'pm-listen-role', 'pm-listen-line', 'pm-foot', 'pm-toast',
+  'pm-listen-line', 'pm-toast',
 ];
 
 function buildSandbox() {
@@ -213,7 +213,7 @@ async function main() {
   const firstListen = win.Pimsleur.session().queue[0].item;
   els['pm-listen'].dispatch('click');
   assert.strictEqual(els['pm-listen-line'].textContent, firstListen.wv, 'listening line = spoken VI word');
-  assert.ok(els['pm-listen-role'].textContent.includes('Nghĩa'), 'role label shown');
+  assert.strictEqual(els['pm-listen-meaning'].textContent, firstListen.wv, 'meaning is the only label kept');
   // settings must return to the listening screen, not to home
   els['pm-settings-open'].dispatch('click');
   assert.ok(!els['pm-settings'].classList.contains('hidden'), 'settings open from listening');
@@ -243,7 +243,6 @@ async function main() {
   els['pm-start'].dispatch('click');
   await wait(20);
   const ja = JSON.parse(fs.readFileSync(path.join(WWW, 'data/lang/ja.json'), 'utf8'));
-  assert.ok(els['pm-stage'].textContent.includes('日本語'), 'stage names the target: ' + els['pm-stage'].textContent);
   assert.strictEqual(els['pm-cue'].textContent, vi.w[concept], 'cue stays Vietnamese');
   els['pm-reveal'].dispatch('click');
   assert.strictEqual(els['pm-answer-text'].textContent, ja.w[concept], 'answer is Japanese');
@@ -256,7 +255,6 @@ async function main() {
   els['pm-start'].dispatch('click');
   await wait(20);
   assert.strictEqual(els['pm-cue'].textContent, en.w[concept], 'cue follows the base language');
-  assert.ok(els['pm-stage'].textContent.includes('日本語'), 'target still Japanese');
   els['pm-reveal'].dispatch('click');
   assert.strictEqual(els['pm-answer-text'].textContent, ja.w[concept], 'answer still Japanese');
   console.log('OK  base language switch (vi -> en)');

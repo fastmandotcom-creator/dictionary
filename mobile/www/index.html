@@ -708,8 +708,6 @@
       font-variant-numeric: tabular-nums; }
     .pm-count-unit { color: var(--sub); font-size: 0.85rem; }
     .pm-mic-note { min-height: 2.4rem; color: var(--sub); font-size: 0.85rem; margin: 0.6rem 0; }
-    .pm-answer-lbl { color: var(--good-fg); font-weight: 800; font-size: 0.7rem;
-      letter-spacing: 0.14em; text-transform: uppercase; margin-top: 0.4rem; width: 100%; }
     .pm-answer-text { font-size: 1.65rem; line-height: 1.35; font-weight: 700; margin: 0.75rem 0 1.1rem; }
     .pm-grade { display: flex; gap: 0.7rem; margin-top: 1.2rem; }
     .pm-grade-btn { flex: 1; min-height: 3.2rem; border-radius: 0.9rem; color: #fff; font-weight: 800; }
@@ -719,8 +717,6 @@
     .pm-grade-btn.warn { background: var(--warn); color: var(--warn-fg); }
     .pm-score { font-size: 3.6rem; font-weight: 800; color: var(--accent); line-height: 1; margin: 0.8rem 0 1.4rem; }
     .pm-score-total { font-size: 1.4rem; color: var(--sub); }
-    .pm-foot { max-width: 34rem; width: 100%; margin: 1rem auto 0; text-align: center;
-      color: var(--sub); font-size: 0.78rem; }
     .pm-speed-row { display: flex; align-items: center; justify-content: center; gap: 0.6rem;
       margin-top: 0.9rem; }
     .pm-speed-row select, .pm-row select { background: var(--bg); border: 1px solid var(--line); color: var(--text);
@@ -734,8 +730,9 @@
       color: var(--sub); font-size: 0.82rem; margin: 0.2rem 0 0.35rem; }
     #pm-listen-screen .pm-primary { flex: 2; }
     #pm-listen-screen .pm-secondary { flex: 1; }
-    .pm-listen-line { font-size: 1.15rem; line-height: 1.45; font-weight: 600;
-      min-height: 4.6rem; margin: 0.15rem 0 0.9rem; color: var(--text); }
+    #pm-sound, #pm-settings-open { text-decoration: none; }
+    .pm-listen-line { font-size: 1.65rem; line-height: 1.35; font-weight: 700;
+      min-height: 5rem; margin: 0.3rem 0 0.5rem; color: var(--text); }
 
     /* Stable step layout: the cue always stays on top, and the two mutually
        exclusive phases (silence / answer) share ONE grid cell below it, so
@@ -747,7 +744,6 @@
     .pm-rest > .hidden { visibility: hidden; pointer-events: none; }
     .pm-rest > #pm-silence.hidden { display: flex !important; }
     .pm-rest > #pm-answer.hidden { display: block !important; }
-    #pm-stage { min-height: 2.6em; display: flex; align-items: center; justify-content: center; }
     .pm-actions { min-height: 5.2rem; display: flex; flex-direction: column;
       justify-content: center; margin-top: 0.9rem; }
     .pm-actions .pm-primary { margin-top: 0; }
@@ -759,16 +755,11 @@
     #pm-settings .pm-row #checkupd { margin: 0; text-decoration: none; }
     .update-banner { margin-bottom: 0.9rem; }
     .pm-cue, .pm-answer-text, .pm-listen-line { max-width: 36rem; margin-left: auto; margin-right: auto; }
-    /* On short screens the decorative footer would be clipped below the fold;
-       drop it so the whole step fits without scrolling. */
-    @media (max-height: 680px) {
-      .pm-foot { display: none; }
-    }
     @media (min-width: 768px) {
-      .pm-head, .pm-body, .pm-foot, .pm-safety { max-width: 44rem; }
+      .pm-head, .pm-body, .pm-safety { max-width: 44rem; }
     }
     @media (min-width: 1280px) {
-      .pm-head, .pm-body, .pm-foot, .pm-safety { max-width: 56rem; }
+      .pm-head, .pm-body, .pm-safety { max-width: 56rem; }
       .pm-card { padding-left: 1rem; padding-right: 1rem; }
     }
     #pm-toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(1rem + env(safe-area-inset-bottom));
@@ -783,7 +774,7 @@
 <body class="pimsleur-mode">
 <section id="pimsleur-screen" aria-label="Học nói theo phương pháp Pimsleur">
     <div class="pm-head">
-      <div class="pm-brand">dict<span>·</span>learn<small>Nói trước · nghe sau</small></div>
+      <div class="pm-brand">dict<span>·</span>learn</div>
       <div>
         <button id="pm-sound" class="pm-link" type="button" aria-label="Bật/tắt âm thanh">🔊</button>
         <button id="pm-settings-open" class="pm-link" type="button" aria-label="Cài đặt">⚙</button>
@@ -804,7 +795,6 @@
       <div id="pm-home" class="pm-card hidden">
         <div id="pm-kicker" class="pm-kicker">BÀI 1 · A1</div>
         <h1 id="pm-title">12 từ và câu hôm nay</h1>
-        <p id="pm-home-sub" class="pm-sub">Nghe tiếng Việt, tự nói, rồi nghe đáp án.</p>
         <div class="pm-today-row">
           <span id="pm-today">Hôm nay: 0/12</span>
           <span id="pm-streak">Chuỗi 0 ngày</span>
@@ -874,7 +864,6 @@
         </div>
         <div class="pm-flow">
           <div id="pm-cue-wrap">
-            <div id="pm-stage" class="pm-kicker">Nói câu này</div>
             <div id="pm-cue" class="pm-cue" aria-live="polite" role="button" tabindex="0" title="Chạm để nghe lại"></div>
           </div>
           <div class="pm-rest">
@@ -882,7 +871,7 @@
             <div class="pm-count-row">
               <span class="pm-dot"></span>
               <span id="pm-count" class="pm-count">4</span>
-              <span class="pm-count-unit">giây · tự nói trước</span>
+              <span class="pm-count-unit">giây</span>
             </div>
             <button id="pm-mic" class="pm-secondary" type="button">🎤 Nói thử</button>
             <input id="pm-mic-input" class="hidden" type="hidden" autocomplete="off" aria-hidden="true">
@@ -890,10 +879,9 @@
             <button id="pm-reveal" class="pm-link" type="button" disabled>Xem đáp án</button>
           </div>
           <div id="pm-answer" class="pm-answer hidden">
-            <div class="pm-answer-lbl">Đáp án</div>
             <div id="pm-answer-text" class="pm-answer-text" aria-live="polite"></div>
             <div class="pm-actions">
-              <button id="pm-continue" class="pm-primary hidden" type="button">Câu ví dụ tiếp →</button>
+              <button id="pm-continue" class="pm-primary hidden" type="button">Câu tiếp →</button>
               <div id="pm-grade" class="pm-grade">
                 <button id="pm-wrong" class="pm-grade-btn bad" type="button">Chưa được</button>
                 <button id="pm-hard" class="pm-grade-btn warn" type="button">Gần đúng</button>
@@ -907,7 +895,6 @@
       </div>
 
       <div id="pm-done" class="pm-card hidden">
-        <div class="pm-kicker">Kết thúc bài</div>
         <h1 id="pm-done-title">Bạn nói được rồi!</h1>
         <p id="pm-done-sub" class="pm-sub"></p>
         <div class="pm-score"><span id="pm-score-num">0</span><span class="pm-score-total">%</span></div>
@@ -921,14 +908,11 @@
           <span id="pm-listen-counter">1 / 12</span>
           <button id="pm-listen-close" class="pm-link" type="button">Đóng</button>
         </div>
-        <div class="pm-kicker">Đang nghe cả bài</div>
-        <div id="pm-listen-word" class="pm-answer-text">hello</div>
-        <div id="pm-listen-meaning" class="pm-sub">xin chào</div>
-        <div id="pm-listen-role" class="pm-kicker"></div>
         <div id="pm-listen-line" class="pm-listen-line" aria-live="polite"></div>
+        <div id="pm-listen-meaning" class="pm-sub"></div>
         <div class="pm-grade">
           <button id="pm-listen-prev" class="pm-secondary" type="button" aria-label="Câu trước">⏮</button>
-          <button id="pm-listen-toggle" class="pm-primary" type="button">▶ Phát</button>
+          <button id="pm-listen-toggle" class="pm-primary" type="button">Phát</button>
           <button id="pm-listen-next" class="pm-secondary" type="button" aria-label="Câu sau">⏭</button>
         </div>
         <label class="pm-sub pm-speed-row">Tốc độ
@@ -938,7 +922,7 @@
             <option value="1.15">Nhanh</option>
           </select>
         </label>
-        <label class="pm-sub pm-speed-row">Hẹn giờ tắt
+        <label class="pm-sub pm-speed-row">Hẹn giờ
           <select id="pm-listen-sleep" aria-label="Hẹn giờ tắt">
             <option value="0" selected>Tắt</option>
             <option value="10">10 phút</option>
@@ -946,11 +930,9 @@
             <option value="30">30 phút</option>
           </select>
         </label>
-        <div id="pm-listen-status" class="pm-mic-note"></div>
       </div>
     </div>
 
-    <div id="pm-foot" class="pm-foot">12 mục mỗi bài</div>
   </section>
 
   <div id="pm-toast" class="hidden" role="status" aria-live="polite"></div>

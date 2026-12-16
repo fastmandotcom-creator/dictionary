@@ -146,21 +146,21 @@
 
   function cacheEls() {
     var ids = ["pimsleur-screen", "pm-safety", "pm-safety-ok", "pm-sound",
-      "pm-loading", "pm-error", "pm-retry", "pm-home", "pm-kicker", "pm-title", "pm-home-sub",
+      "pm-loading", "pm-error", "pm-retry", "pm-home", "pm-kicker", "pm-title",
       "pm-progress-wrap", "pm-progress-bar", "pm-today", "pm-streak", "pm-start", "pm-listen",
       "pm-known",
       "pm-settings", "pm-settings-open", "pm-settings-close", "pm-base", "pm-target",
       "pm-speed", "pm-batch", "pm-theme", "pm-mic-toggle", "pm-reset",
-      "pm-step", "pm-counter", "pm-quit", "pm-stage", "pm-cue-wrap", "pm-cue",
+      "pm-step", "pm-counter", "pm-quit", "pm-cue-wrap", "pm-cue",
       "pm-silence", "pm-count", "pm-mic",
       "pm-mic-note", "pm-mic-input", "pm-reveal", "pm-answer", "pm-answer-text",
       "pm-continue", "pm-grade", "pm-right", "pm-hard", "pm-wrong", "pm-skip",
       "pm-done", "pm-done-title", "pm-done-sub",
       "pm-score-num", "pm-next", "pm-again", "pm-home-btn",
-      "pm-listen-screen", "pm-listen-counter", "pm-listen-close", "pm-listen-word",
-      "pm-listen-meaning", "pm-listen-status", "pm-listen-prev", "pm-listen-toggle",
+      "pm-listen-screen", "pm-listen-counter", "pm-listen-close",
+      "pm-listen-meaning", "pm-listen-prev", "pm-listen-toggle",
       "pm-listen-next", "pm-listen-speed", "pm-listen-sleep",
-      "pm-listen-role", "pm-listen-line", "pm-foot", "pm-toast"];
+      "pm-listen-line", "pm-toast"];
     for (var i = 0; i < ids.length; i++) els[ids[i]] = $(ids[i]);
   }
 
@@ -378,12 +378,8 @@
     var span = n.lessonIndex + 1 + (n.lessonCount > 1 ? "–" + (n.lessonIndex + n.lessonCount) : "");
     text(els["pm-kicker"], "BÀI " + span + " · " + level);
     text(els["pm-title"], dailyTarget() + " từ và câu hôm nay");
-    var reviewCount = n.queue.filter(function (q) { return q.review; }).length;
-    text(els["pm-home-sub"], "Nghe câu hỏi, tự nói, rồi nghe đáp án."
-      + (reviewCount ? " Kèm " + reviewCount + " mục cũ cần ôn." : ""));
     text(els["pm-today"], "Hôm nay: " + Math.min(dailyTarget(), stats.done) + "/" + dailyTarget());
     text(els["pm-streak"], "Chuỗi " + stats.streak + " ngày");
-    text(els["pm-foot"], dailyTarget() + " mục mỗi bài");
     width(els["pm-progress-bar"], Math.min(100, Math.round(stats.done / dailyTarget() * 100)));
     var resume = progress.resume && progress.resume.lessonIndex === n.lessonIndex ? progress.resume : null;
     if (els["pm-start"]) els["pm-start"].textContent = resume
@@ -551,8 +547,6 @@
     session.phase = "cue";
     text(els["pm-counter"], (session.pos + 1) + " / " + session.queue.length
       + (q.retry ? " · nhắc lại" : q.review ? " · ôn lại" : ""));
-    var langName = langNative(targetLang());
-    text(els["pm-stage"], (isWord ? "Nói từ này bằng " : "Nói câu này bằng ") + langName);
     fitText(els["pm-cue"], stageCue(q));
     fitText(els["pm-answer-text"], stageAnswer(q));
     text(els["pm-mic-note"], "");
@@ -802,21 +796,7 @@
     var v = els["pm-listen-sleep"] ? parseInt(els["pm-listen-sleep"].value, 10) : 0;
     return isFinite(v) && v > 0 ? v : 0;
   }
-  function roleLabel(role) {
-    var b = langNative(baseLang());
-    switch (role) {
-      case "meaning": return "Nghĩa · " + b;
-      case "word": return "Từ";
-      case "repeat": return "Nhắc lại";
-      case "ex_base": return "Ví dụ · " + b;
-      case "ex_target": return "Ví dụ";
-      case "drill_base": return "Mẫu · " + b;
-      case "drill_target": return "Mẫu";
-      default: return "Đang nghe";
-    }
-  }
   function showListenLine(role, line) {
-    text(els["pm-listen-role"], roleLabel(role));
     text(els["pm-listen-line"], line || "");
   }
   function renderListen() {
@@ -825,9 +805,9 @@
     var idx = listening.index % list.length;
     var it = list[idx].item;
     text(els["pm-listen-counter"], (idx + 1) + " / " + list.length);
-    text(els["pm-listen-word"], it.we || it.s);
+    text(els["pm-listen-line"], it.we || it.s);
     text(els["pm-listen-meaning"], it.wv || it.h);
-    if (els["pm-listen-toggle"]) els["pm-listen-toggle"].textContent = listening.playing ? "⏸ Tạm dừng" : "▶ Phát";
+    if (els["pm-listen-toggle"]) els["pm-listen-toggle"].textContent = listening.playing ? "Tạm dừng" : "Phát";
   }
   function openListen() {
     if (!data) return;
@@ -899,9 +879,8 @@
     listening.nativeStarted = false;
     listening.index = 0;
     listening.sleepAt = 0;
-    text(els["pm-listen-status"], "");
-    text(els["pm-listen-role"], "");
     text(els["pm-listen-line"], "");
+    text(els["pm-listen-meaning"], "");
   }
   function listenToggle() {
     if (listening.playing) listenPause(); else listenPlay();
@@ -958,7 +937,6 @@
         return;
       }
       var st = steps[i];
-      text(els["pm-listen-status"], st.note);
       showListenLine(st.role, st.t);
       speakAwait(st.t, st.l, st.sp).then(function () {
         if (!listening.playing || token !== listening.token) return;
@@ -1073,14 +1051,13 @@
         window.TTS.audio.onState(function (st) {
           if (!st || !els["pm-listen-screen"] || els["pm-listen-screen"].classList.contains("hidden")) return;
           if (typeof st.index === "number" && st.index >= 0) listening.index = st.index;
-          if (st.word) text(els["pm-listen-word"], st.word);
           if (st.meaning) text(els["pm-listen-meaning"], st.meaning);
           if (st.stepText || st.stepRole) showListenLine(st.stepRole, st.stepText);
           if (st.total) text(els["pm-listen-counter"], ((st.index || 0) + 1) + " / " + st.total);
           if (st.status) {
             listening.playing = st.status === "playing" || st.status === "loading";
             if (els["pm-listen-toggle"]) {
-              els["pm-listen-toggle"].textContent = listening.playing ? "⏸ Tạm dừng" : "▶ Phát";
+              els["pm-listen-toggle"].textContent = listening.playing ? "Tạm dừng" : "Phát";
             }
           }
         });
@@ -1128,7 +1105,6 @@
     applyTheme(prefGet("dict_pimsleur_theme", "auto"));
     if (els["pm-batch"]) els["pm-batch"].value = String(batchSize());
     text(els["pm-loading"], "Đang chuẩn bị " + dailyTarget() + " mục hôm nay…");
-    text(els["pm-foot"], dailyTarget() + " mục mỗi bài");
     show(els["pm-loading"], true);
     show(els["pm-error"], false);
     show(els["pm-retry"], false);
