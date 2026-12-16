@@ -332,6 +332,32 @@ async function batchTests() {
   console.log('OK  answer read 3x: normal 1.0, slow 0.75, slower 0.55');
 }
 
+  // Explicit flow state machine: only legal transitions move the phase.
+  {
+    const { win, els } = buildSandbox();
+    await wait(80);
+    for (let i = 0; i < 150 && els['pm-home'].classList.contains('hidden'); i++) await wait(20);
+    const canGo = win.Pimsleur.canGo;
+    assert.ok(canGo('cue', 'silence') && canGo('silence', 'answer') && canGo('answer', 'cue'),
+      'forward path cue -> silence -> answer -> cue is legal');
+    assert.ok(!canGo('answer', 'silence'), 'cannot go back to silence');
+    assert.ok(!canGo('cue', 'answer'), 'cannot skip silence');
+    assert.ok(!canGo('home', 'silence') && !canGo('done', 'answer'),
+      'home/done cannot enter a lesson phase');
+
+    els['pm-safety-ok'].dispatch('click');
+    let reads = 0;
+    win.TTS.speak = () => { reads++; return Promise.resolve({ ok: true }); };
+    els['pm-start'].dispatch('click');
+    await wait(10);
+    const before = reads;
+    els['pm-reveal'].dispatch('click');
+    els['pm-reveal'].dispatch('click'); // illegal answer -> answer: ignored
+    await wait(1500);
+    assert.strictEqual(reads - before, 3, 'double reveal reads once (3 passes), got ' + (reads - before));
+    console.log('OK  explicit flow state machine rejects illegal transitions');
+  }
+
   // Keyboard users: the cue is a button, so Enter and Space must replay it.
   {
     const { win, els } = buildSandbox();

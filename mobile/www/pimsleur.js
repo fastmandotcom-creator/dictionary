@@ -76,6 +76,26 @@
   // TTS or mic callback can never act on a different item than the one shown.
   var flowToken = 0;
   function bumpFlow() { flowToken++; return flowToken; }
+
+  // Explicit state machine for one lesson item: cue -> silence -> answer,
+  // then back to cue for the next stage/item (or done at the end). Illegal
+  // transitions are rejected, so a late callback can never move the flow
+  // backwards or jump straight to the answer.
+  var PHASE = { HOME: "home", CUE: "cue", SILENCE: "silence", ANSWER: "answer", DONE: "done" };
+  var FLOW = {
+    home:    { home: 1, cue: 1 },
+    cue:     { cue: 1, silence: 1, home: 1, done: 1 },
+    silence: { answer: 1, cue: 1, home: 1, done: 1 },
+    answer:  { cue: 1, home: 1, done: 1 },
+    done:    { done: 1, cue: 1, home: 1 }
+  };
+  function canGo(from, to) { return !!(FLOW[from] && FLOW[from][to]); }
+  function setPhase(to) {
+    var from = session && session.phase ? session.phase : PHASE.HOME;
+    if (!canGo(from, to)) return false;
+    if (session) session.phase = to;
+    return true;
+  }
   var micActive = false;
   var micToken = 0;
   var micMatched = false;
@@ -395,7 +415,7 @@
   function renderHome() {
     clearTimers();
     bumpFlow();
-    if (session) session.phase = "home";
+    if (session) setPhase(PHASE.HOME);
     show(els["pm-loading"], false);
     show(els["pm-error"], false);
     show(els["pm-step"], false);
@@ -534,7 +554,7 @@
     if (!data) return;
     clearTimers();
     resumeSession();
-    session.phase = "cue";
+    setPhase(PHASE.CUE);
     show(els["pm-home"], false);
     show(els["pm-done"], false);
     show(els["pm-step"], true);
@@ -583,7 +603,7 @@
     micMatched = false;
     if (session.stage === 0 && !hasWordStage(q)) session.stage = 1;
     var isWord = session.stage === 0;
-    session.phase = "cue";
+    setPhase(PHASE.CUE);
     text(els["pm-counter"], (session.pos + 1) + " / " + session.queue.length
       + (q.retry ? " · nhắc lại" : q.review ? " · ôn lại" : ""));
     fitText(els["pm-cue"], stageCue(q));
@@ -602,9 +622,8 @@
   function enterSilence(myToken) {
     if (!session || !isActive()) return;
     if (myToken != null && myToken !== flowToken) return;   // stale TTS completion
-    if (session.phase !== "cue") return;                    // already moved on
     var itemId = current() ? current().item.id : "", itemStage = session.stage;
-    session.phase = "silence";
+    if (!setPhase(PHASE.SILENCE)) return;                   // already moved on
     show(els["pm-silence"], true);
     if (els["pm-reveal"]) els["pm-reveal"].disabled = true;
     var ms = silenceFor(current());
@@ -627,7 +646,7 @@
     }, ms);
   }
   function reveal() {
-    if (!session || session.phase !== "silence") return;
+    if (!session || !setPhase(PHASE.ANSWER)) return;
     clearTimers();
     if (window.MicAsr && window.MicAsr.stop && micActive) {
       try { window.MicAsr.stop(); } catch (e) {}
@@ -635,7 +654,6 @@
       micToken++; // ignore the recognizer's final callback after reveal
       if (els["pm-mic"]) els["pm-mic"].textContent = "🎤 Nói thử";
     }
-    session.phase = "answer";
     show(els["pm-silence"], false);
     show(els["pm-answer"], true);
     var q = current();
@@ -735,7 +753,7 @@
   }
   function finish() {
     clearTimers();
-    session.phase = "done";
+    setPhase(PHASE.DONE);
     delete progress.resume;
     show(els["pm-step"], false);
     show(els["pm-done"], true);
@@ -1223,6 +1241,8 @@
     boot: boot,
     progress: function () { return progress; },
     session: function () { return session; },
+    canGo: canGo,
+    phase: function () { return session ? session.phase : null; },
     voiceLang: voiceLang
   };
 })();
