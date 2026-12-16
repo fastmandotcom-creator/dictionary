@@ -896,6 +896,77 @@ async function batchTests() {
     console.log('OK  review SRS applied once (wrong + requeue retry)');
   }
 
+  // Mark known must not overwrite an item missed today (it must return soon).
+  {
+    const { win, els } = buildSandbox();
+    await wait(80);
+    for (let i = 0; i < 150 && els['pm-home'].classList.contains('hidden'); i++) await wait(20);
+    els['pm-safety-ok'].dispatch('click');
+    els['pm-start'].dispatch('click');
+    await wait(10);
+    async function gradeCurrent(ok) {
+      await wait(5);
+      els['pm-reveal'].dispatch('click');
+      els['pm-continue'].dispatch('click');
+      await wait(5);
+      els['pm-reveal'].dispatch('click');
+      (ok ? els['pm-right'] : els['pm-wrong']).dispatch('click');
+      await wait(5);
+    }
+    const id0 = win.Pimsleur.session().queue[0].item.id;
+    await gradeCurrent(false); // failed today
+    els['pm-quit'].dispatch('click');
+    assert.strictEqual(win.Pimsleur.progress().items[id0].correct, false, 'failure persisted');
+    const other = win.Pimsleur.session().lessonIds.find((id) => id !== id0);
+    els['pm-known'].dispatch('click');
+    els['pm-known'].dispatch('click');
+    const p = await win.SrsStore.get('dict_pimsleur_v1_vi_en');
+    assert.strictEqual(p.items[id0].correct, false, 'mark known keeps the failure');
+    assert.strictEqual(p.items[id0].interval, 1, 'failed item keeps its short interval');
+    assert.strictEqual(p.items[other].interval, 60, 'other items are scheduled 60 days');
+    assert.strictEqual(p.unlocked, 1, 'lesson still unlocks');
+    console.log('OK  mark known preserves an item missed today');
+  }
+
+  // finish() records lessons[] on repeat: a failed attempt, then a pass.
+  {
+    const { win, els } = buildSandbox();
+    await wait(80);
+    for (let i = 0; i < 150 && els['pm-home'].classList.contains('hidden'); i++) await wait(20);
+    els['pm-safety-ok'].dispatch('click');
+    els['pm-start'].dispatch('click');
+    await wait(10);
+    async function drive(decide) {
+      for (let g = 0; g < 40 && els['pm-done'].classList.contains('hidden'); g++) {
+        const s = win.Pimsleur.session();
+        const e = s && s.queue[s.pos];
+        if (!e) break;
+        const first = !Object.prototype.hasOwnProperty.call(s.results, e.item.id);
+        await wait(5);
+        els['pm-reveal'].dispatch('click');
+        els['pm-continue'].dispatch('click');
+        await wait(5);
+        els['pm-reveal'].dispatch('click');
+        (decide(e, first) ? els['pm-right'] : els['pm-wrong']).dispatch('click');
+        await wait(5);
+      }
+      assert.ok(!els['pm-done'].classList.contains('hidden'), 'lesson finished');
+    }
+    let wrong = 0;
+    await drive((e, first) => (first && wrong++ < 4 ? false : true)); // 8/12
+    let p = await win.SrsStore.get('dict_pimsleur_v1_vi_en');
+    assert.strictEqual(p.unlocked, 0, 'failed attempt does not unlock');
+    assert.ok(p.lessons[0], 'failed attempt has a lesson record');
+    assert.ok(Math.abs(p.lessons[0].acc - 8 / 12) < 1e-9, 'failed attempt accuracy: ' + p.lessons[0].acc);
+    els['pm-again'].dispatch('click'); // repeat the same lesson
+    await wait(10);
+    await drive(() => true);
+    p = await win.SrsStore.get('dict_pimsleur_v1_vi_en');
+    assert.strictEqual(p.lessons[0].acc, 1, 'repeat overwrites the lesson record');
+    assert.strictEqual(p.unlocked, 1, 'repeat unlocks exactly one lesson');
+    console.log('OK  lessons[] recorded on a failed attempt and updated on repeat');
+  }
+
   console.log('\nALL PIMSLEUR MODE TESTS PASSED');
 }
 main().catch((e) => { console.error('FAIL', e); process.exit(1); });

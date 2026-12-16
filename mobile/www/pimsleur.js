@@ -583,10 +583,15 @@
     }
     knownArmed = 0;
     var ids = session.lessonIds.slice();
+    var today = todayISO();
     for (var i = 0; i < ids.length; i++) {
+      // Never overwrite an item missed today: it must come back soon, not
+      // in 60 days just because the rest of the lesson is marked known.
+      var rec = progress.items[ids[i]];
+      if (rec && rec.correct === false && rec.last === today) continue;
       progress.items[ids[i]] = {
         correct: true, interval: 60, reps: 3, ease: 2.5,
-        due: isoAfter(60), last: todayISO()
+        due: isoAfter(60), last: today
       };
     }
     var idx = session.lessonIndex, count = session.lessonCount || 1;
