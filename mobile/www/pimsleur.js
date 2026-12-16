@@ -101,20 +101,44 @@
   var micMatched = false;
   var lastBack = 0;
   var toastTimer = null;
-  var listening = { playing: false, index: 0, token: 0, nativeStarted: false, speed: 1 };
-  // Passive listening: idle -> playing <-> paused -> idle.
-  var listenState = "idle";
+  // One object owns listening's mutable sync state: playback state, current
+  // track index, the token that invalidates pending async chains, whether the
+  // native queue owns playback, speed and the sleep deadline. Every write goes
+  // through the helpers below, so the fields can never drift apart.
+  var listening = {
+    state: "idle", index: 0, token: 0, nativeStarted: false, speed: 1, sleepAt: 0
+  };
   var LISTEN_FLOW = {
     idle:    { playing: 1 },
     playing: { paused: 1, idle: 1 },
     paused:  { playing: 1, idle: 1 }
   };
   function listenCanGo(from, to) { return !!(LISTEN_FLOW[from] && LISTEN_FLOW[from][to]); }
+  function isListenPlaying() { return listening.state === "playing"; }
   function setListenState(to) {
-    if (!listenCanGo(listenState, to)) return false;
-    listenState = to;
-    listening.playing = to === "playing";
+    if (!listenCanGo(listening.state, to)) return false;
+    listening.state = to;
     return true;
+  }
+  function listenStep() { return ++listening.token; }
+  function listenIsCurrent(token) { return token === listening.token; }
+  function listenSetIndex(i, total) {
+    var n = total > 0 ? ((i % total) + total) % total : 0;
+    if (n === listening.index) return false;
+    listening.index = n;
+    listening.token++; // a track change invalidates the old chain
+    return true;
+  }
+  function listenNative(on) {
+    if (!!on === listening.nativeStarted) return;
+    listening.nativeStarted = !!on;
+    listening.token++;
+  }
+  function listenReset() {
+    listening.index = 0;
+    listening.sleepAt = 0;
+    listening.nativeStarted = false;
+    listening.token++;
   }
 
   function pad(n) { return String(n).padStart(2, "0"); }
@@ -500,7 +524,7 @@
     var stepOpen = visible(els["pm-step"]);
     var doneOpen = visible(els["pm-done"]);
     settingsReturn = listenOpen ? "listen" : stepOpen ? "step" : doneOpen ? "done" : "home";
-    settingsWasPlaying = listenOpen && listening.playing;
+    settingsWasPlaying = listenOpen && isListenPlaying();
     if (listenOpen) listenPause();
     clearTimers();
     bumpFlow();
@@ -916,7 +940,7 @@
     text(els["pm-listen-counter"], (idx + 1) + " / " + list.length);
     fillListenDeck(it);
     showListenLine("");
-    if (els["pm-listen-toggle"]) els["pm-listen-toggle"].textContent = listening.playing ? "Tạm dừng" : "Phát";
+    if (els["pm-listen-toggle"]) els["pm-listen-toggle"].textContent = isListenPlaying() ? "Tạm dừng" : "Phát";
   }
   function openListen() {
     if (!data) return;
@@ -926,7 +950,7 @@
     show(els["pm-step"], false);
     show(els["pm-done"], false);
     show(els["pm-listen-screen"], true);
-    listening.index = 0;
+    listenSetIndex(0, listenList().length);
     readingSpeed();
     renderListen();
     var first = listenList()[0];
@@ -936,7 +960,7 @@
   function listenPlay() {
     var list = listenList();
     if (!list.length) return;
-    if (listenState === "playing") {
+    if (isListenPlaying()) {
       if (listening.nativeStarted && nativeAudioAvailable()) {
         try { window.TTS.audio.resume(); } catch (e) {}
       }
@@ -953,7 +977,7 @@
         try { window.TTS.audio.resume(); } catch (e) {}
         return;
       }
-      listening.nativeStarted = true;
+      listenNative(true);
       // Ask for the notification permission in the background: on Android 13+
       // the native request can stay pending while a dialog is open, which used
       // to block the audio queue from ever starting.
@@ -970,7 +994,7 @@
         },
         sleepMinutes: sleepMinutes()
       }).catch(function () {
-        listening.nativeStarted = false;
+        listenNative(false);
         webListenStep();
       });
       return;
@@ -979,7 +1003,7 @@
   }
   function listenPause() {
     setListenState("paused"); // no-op unless it was playing
-    listening.token++;
+    listenStep();
     if (listening.nativeStarted && nativeAudioAvailable()) {
       try { window.TTS.audio.pause(); } catch (e) {}
     }
@@ -992,26 +1016,23 @@
     if (listening.nativeStarted && nativeAudioAvailable()) {
       try { window.TTS.audio.stop(); } catch (e) {}
     }
-    listening.nativeStarted = false;
-    listening.index = 0;
-    listening.sleepAt = 0;
+    listenReset();
     fillListenDeck(null);
     showListenLine("");
   }
   function listenToggle() {
-    if (listening.playing) listenPause(); else listenPlay();
+    if (isListenPlaying()) listenPause(); else listenPlay();
   }
   function listenJump(delta) {
     var list = listenList();
     if (!list.length) return;
-    listening.index = (listening.index + delta + list.length) % list.length;
-    listening.token++;
+    listenSetIndex(listening.index + delta, list.length);
     renderListen();
     if (listening.nativeStarted && nativeAudioAvailable()) {
       try { window.TTS.audio.seek(listening.index); } catch (e) {}
       return;
     }
-    if (listening.playing) {
+    if (isListenPlaying()) {
       if (window.TTS && window.TTS.cancel) { try { window.TTS.cancel(); } catch (e) {} }
       webListenStep();
     }
@@ -1024,13 +1045,13 @@
       function () { return false; });
   }
   function webListenStep() {
-    if (!listening.playing) return;
+    if (!isListenPlaying()) return;
     var list = listenList();
     if (!list.length) return;
     var idx = listening.index % list.length;
     var it = list[idx].item;
     renderListen();
-    var token = ++listening.token;
+    var token = listenStep();
     var speed = listening.speed;
     var vlang = voiceLang(it, targetLang());
     var steps = [
@@ -1041,7 +1062,7 @@
       { t: it.s, l: vlang, sp: speed, gap: 1400, role: "ex_target", note: "Nghe câu ví dụ…" }
     ];
     (function run(i) {
-      if (!listening.playing || token !== listening.token) return;
+      if (!isListenPlaying() || !listenIsCurrent(token)) return;
       if (listening.sleepAt && Date.now() >= listening.sleepAt) {
         listening.sleepAt = 0;
         listenPause();
@@ -1049,14 +1070,14 @@
         return;
       }
       if (i >= steps.length) {
-        listening.index = (idx + 1) % list.length;
+        listenSetIndex(idx + 1, list.length);
         webListenStep();
         return;
       }
       var st = steps[i];
       showListenLine(st.t);
       speakAwait(st.t, st.l, st.sp).then(function () {
-        if (!listening.playing || token !== listening.token) return;
+        if (!isListenPlaying() || !listenIsCurrent(token)) return;
         later(function () { run(i + 1); }, st.gap);
       });
     })(0);
@@ -1176,10 +1197,10 @@
       try {
         window.TTS.audio.onState(function (st) {
           if (!st || !els["pm-listen-screen"] || els["pm-listen-screen"].classList.contains("hidden")) return;
-          if (typeof st.index === "number" && st.index >= 0 && st.index !== listening.index) {
+          if (typeof st.index === "number" && st.index >= 0
+              && listenSetIndex(st.index, st.total || listenList().length)) {
             // The native queue advanced on its own: refresh the whole deck so
             // the bilingual rows always match the index being spoken.
-            listening.index = st.index;
             renderListen();
           } else if (st.meaning) {
             text(els["pm-listen-meaning"], st.meaning);
@@ -1190,7 +1211,7 @@
             var want = (st.status === "playing" || st.status === "loading") ? "playing" : "paused";
             setListenState(want); // idle -> paused is rejected (never started)
             if (els["pm-listen-toggle"]) {
-              els["pm-listen-toggle"].textContent = listening.playing ? "Tạm dừng" : "Phát";
+              els["pm-listen-toggle"].textContent = isListenPlaying() ? "Tạm dừng" : "Phát";
             }
           }
         });
@@ -1277,7 +1298,7 @@
     canGo: canGo,
     phase: function () { return session ? session.phase : null; },
     listenCanGo: listenCanGo,
-    listenPhase: function () { return listenState; },
+    listenPhase: function () { return listening.state; },
     settingsCanGo: settingsCanGo,
     settingsPhase: function () { return settingsState; },
     voiceLang: voiceLang

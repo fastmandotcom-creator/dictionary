@@ -59,7 +59,7 @@ const IDS = [
   'pm-listen-ex-target', 'pm-listen-ex-base', 'pm-toast',
 ];
 
-function buildSandbox() {
+function buildSandbox(afterLibs) {
   const els = {};
   IDS.forEach((id) => (els[id] = new El(id)));
   const body = new El('body');
@@ -95,9 +95,11 @@ function buildSandbox() {
   };
   win.window = win; win.globalThis = win;
   vm.createContext(win);
-  ['srs-store.js', 'tts.js', 'asr-mobile.js', 'pimsleur.js'].forEach((f) => {
+  ['srs-store.js', 'tts.js', 'asr-mobile.js'].forEach((f) => {
     vm.runInContext(fs.readFileSync(path.join(WWW, f), 'utf8'), win, { filename: f });
   });
+  if (afterLibs) afterLibs(win);
+  vm.runInContext(fs.readFileSync(path.join(WWW, 'pimsleur.js'), 'utf8'), win, { filename: 'pimsleur.js' });
   // deterministic TTS: no speech engine timing in the test
   win.TTS.speak = () => Promise.resolve({ ok: true, result: 'spoken', engine: 'test' });
   win.TTS.cancel = () => {};
@@ -331,6 +333,38 @@ async function batchTests() {
   assert.deepStrictEqual(answerReads.map((c) => c.speed), [1, 0.75, 0.55], 'normal -> slow -> slower');
   console.log('OK  answer read 3x: normal 1.0, slow 0.75, slower 0.55');
 }
+
+  // Native queue auto-advance while the listening screen is open: the deck
+  // must follow the index the native service reports, not stay on the first.
+  {
+    const native = { handler: null };
+    const { win, els } = buildSandbox((w) => {
+      w.TTS.audio = {
+        available: () => true,
+        onState: (fn) => { native.handler = fn; },
+        startQueue: () => Promise.resolve({ ok: true }),
+        ensureNotificationPermission: () => {},
+        pause: () => {}, resume: () => {}, stop: () => {}, seek: () => {}, updateConfig: () => {}
+      };
+    });
+    await wait(80);
+    for (let i = 0; i < 150 && els['pm-home'].classList.contains('hidden'); i++) await wait(20);
+    els['pm-safety-ok'].dispatch('click');
+    els['pm-listen'].dispatch('click');
+    await wait(10);
+    assert.strictEqual(win.Pimsleur.listenPhase(), 'playing', 'native listening starts');
+    assert.ok(native.handler, 'onState handler registered');
+    const second = win.Pimsleur.session().queue[1].item;
+    native.handler({ status: 'playing', index: 1, total: 12 });
+    assert.strictEqual(els['pm-listen-word'].textContent, second.we || second.s, 'deck follows the native index');
+    assert.strictEqual(els['pm-listen-ex-target'].textContent, second.s, 'example follows too');
+    assert.strictEqual(els['pm-listen-counter'].textContent, '2 / 12', 'counter follows the native index');
+    // A late state after the screen closed must not repaint it.
+    els['pm-listen-close'].dispatch('click');
+    native.handler({ status: 'playing', index: 5, total: 12 });
+    assert.strictEqual(els['pm-listen-word'].textContent, '', 'closed screen ignores late native state');
+    console.log('OK  native queue auto-advance refreshes the listening deck');
+  }
 
   // Sub-flows (listening, settings) are explicit state machines too.
   {
