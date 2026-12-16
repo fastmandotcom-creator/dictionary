@@ -53,7 +53,7 @@
   var micMatched = false;
   var lastBack = 0;
   var toastTimer = null;
-  var listening = { playing: false, index: 0, token: 0, nativeStarted: false, speed: 1, meaning: "" };
+  var listening = { playing: false, index: 0, token: 0, nativeStarted: false, speed: 1 };
 
   function pad(n) { return String(n).padStart(2, "0"); }
   function todayISO() {
@@ -158,9 +158,9 @@
       "pm-done", "pm-done-title", "pm-done-sub",
       "pm-score-num", "pm-next", "pm-again", "pm-home-btn",
       "pm-listen-screen", "pm-listen-counter", "pm-listen-close",
-      "pm-listen-meaning", "pm-listen-prev", "pm-listen-toggle",
+      "pm-listen-word", "pm-listen-meaning", "pm-listen-prev", "pm-listen-toggle",
       "pm-listen-next", "pm-listen-speed", "pm-listen-sleep",
-      "pm-listen-line", "pm-toast"];
+      "pm-listen-ex-target", "pm-listen-ex-base", "pm-toast"];
     for (var i = 0; i < ids.length; i++) els[ids[i]] = $(ids[i]);
   }
 
@@ -796,17 +796,23 @@
     var v = els["pm-listen-sleep"] ? parseInt(els["pm-listen-sleep"].value, 10) : 0;
     return isFinite(v) && v > 0 ? v : 0;
   }
-  // The live line and the meaning must never show the same text twice.
-  function setListenTexts(line, meaning) {
-    text(els["pm-listen-line"], line || "");
-    var m = els["pm-listen-meaning"];
-    if (!m) return;
-    var same = !!meaning && String(line || "").trim() === String(meaning).trim();
-    text(m, same || !meaning ? "" : meaning);
-    show(m, !!meaning && !same);
+  var listenRows = ["pm-listen-word", "pm-listen-meaning", "pm-listen-ex-target", "pm-listen-ex-base"];
+  // Show the whole bilingual deck at all times; nothing is hidden while
+  // playing, so the card never shrinks or jumps.
+  function fillListenDeck(it) {
+    text(els["pm-listen-word"], it ? (it.we || it.s) : "");
+    text(els["pm-listen-meaning"], it ? (it.wv || it.h) : "");
+    text(els["pm-listen-ex-target"], it ? (it.s || "") : "");
+    text(els["pm-listen-ex-base"], it ? (it.h || "") : "");
   }
+  // Highlight the row being spoken instead of replacing the visible text.
   function showListenLine(line) {
-    setListenTexts(line, listening.meaning);
+    var want = normalize(line);
+    for (var i = 0; i < listenRows.length; i++) {
+      var row = els[listenRows[i]];
+      if (!row || !row.classList) continue;
+      row.classList.toggle("pm-listen-active", !!want && normalize(row.textContent) === want);
+    }
   }
   function renderListen() {
     var list = listenList();
@@ -814,8 +820,8 @@
     var idx = listening.index % list.length;
     var it = list[idx].item;
     text(els["pm-listen-counter"], (idx + 1) + " / " + list.length);
-    listening.meaning = it.wv || it.h;
-    setListenTexts(it.we || it.s, listening.meaning);
+    fillListenDeck(it);
+    showListenLine("");
     if (els["pm-listen-toggle"]) els["pm-listen-toggle"].textContent = listening.playing ? "Tạm dừng" : "Phát";
   }
   function openListen() {
@@ -888,8 +894,8 @@
     listening.nativeStarted = false;
     listening.index = 0;
     listening.sleepAt = 0;
-    listening.meaning = "";
-    setListenTexts("", "");
+    fillListenDeck(null);
+    showListenLine("");
   }
   function listenToggle() {
     if (listening.playing) listenPause(); else listenPlay();
@@ -1060,7 +1066,7 @@
         window.TTS.audio.onState(function (st) {
           if (!st || !els["pm-listen-screen"] || els["pm-listen-screen"].classList.contains("hidden")) return;
           if (typeof st.index === "number" && st.index >= 0) listening.index = st.index;
-          if (st.meaning) listening.meaning = st.meaning;
+          if (st.meaning) text(els["pm-listen-meaning"], st.meaning);
           if (st.stepText) showListenLine(st.stepText);
           if (st.total) text(els["pm-listen-counter"], ((st.index || 0) + 1) + " / " + st.total);
           if (st.status) {

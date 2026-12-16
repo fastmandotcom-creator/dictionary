@@ -709,7 +709,8 @@
       font-variant-numeric: tabular-nums; }
     .pm-count-unit { color: var(--sub); font-size: 0.85rem; }
     .pm-mic-note { min-height: 2.4rem; color: var(--sub); font-size: 0.85rem; margin: 0.6rem 0; }
-    .pm-answer-text { font-size: 1.65rem; line-height: 1.35; font-weight: 700; margin: 0.75rem 0 1.1rem; }
+    .pm-answer-text { font-size: 1.65rem; line-height: 1.35; font-weight: 700;
+      min-height: 5rem; margin: 0.75rem 0 1.1rem; }
     .pm-grade { display: flex; gap: 0.7rem; margin-top: 1.2rem; }
     .pm-grade-btn { flex: 1; min-height: 3.2rem; border-radius: 0.9rem; color: #fff; font-weight: 800; }
     .pm-grade-btn { font-size: 0.9rem; }
@@ -732,8 +733,19 @@
     #pm-listen-screen .pm-primary { flex: 2; }
     #pm-listen-screen .pm-secondary { flex: 1; }
     #pm-sound, #pm-settings-open { text-decoration: none; }
-    .pm-listen-line { font-size: 1.65rem; line-height: 1.35; font-weight: 700;
-      min-height: 5rem; margin: 0.3rem 0 0.5rem; color: var(--text); }
+    /* Every bilingual row stays on screen with reserved space: nothing is
+       hidden while playing, so the layout never shifts. */
+    .pm-listen-deck { width: 100%; display: flex; flex-direction: column; gap: 0.25rem;
+      margin: 0.2rem 0 1.1rem; }
+    .pm-listen-target, .pm-listen-base { display: flex; align-items: center;
+      justify-content: center; text-align: center; width: 100%; }
+    .pm-listen-target { font-size: 1.5rem; line-height: 1.25; font-weight: 700;
+      min-height: 3.2rem; }
+    .pm-listen-base { font-size: 1rem; line-height: 1.3; color: var(--sub);
+      min-height: 2.5rem; }
+    .pm-listen-ex { font-size: 1.2rem; }
+    .pm-listen-base.pm-listen-ex { font-size: 0.95rem; }
+    .pm-listen-active { color: var(--accent); }
 
     /* Stable step layout: the cue always stays on top, and the two mutually
        exclusive phases (silence / answer) share ONE grid cell below it, so
@@ -755,7 +767,8 @@
     .pm-verline { color: var(--sub); font-size: 0.8rem; margin-top: 0.15rem; }
     #pm-settings .pm-row #checkupd { margin: 0; text-decoration: none; }
     .update-banner { margin-bottom: 0.9rem; }
-    .pm-cue, .pm-answer-text, .pm-listen-line { max-width: 36rem; margin-left: auto; margin-right: auto; }
+    .pm-cue, .pm-answer-text { max-width: 36rem; margin-left: auto; margin-right: auto; }
+    .pm-listen-deck { max-width: 40rem; margin-left: auto; margin-right: auto; }
     @media (min-width: 768px) {
       .pm-head, .pm-body, .pm-safety { max-width: 44rem; }
     }
@@ -909,8 +922,12 @@
           <span id="pm-listen-counter">1 / 12</span>
           <button id="pm-listen-close" class="pm-link" type="button">Đóng</button>
         </div>
-        <div id="pm-listen-line" class="pm-listen-line" aria-live="polite"></div>
-        <div id="pm-listen-meaning" class="pm-sub"></div>
+        <div class="pm-listen-deck" aria-live="polite">
+          <div id="pm-listen-word" class="pm-listen-target"></div>
+          <div id="pm-listen-meaning" class="pm-listen-base"></div>
+          <div id="pm-listen-ex-target" class="pm-listen-target pm-listen-ex"></div>
+          <div id="pm-listen-ex-base" class="pm-listen-base pm-listen-ex"></div>
+        </div>
         <div class="pm-grade">
           <button id="pm-listen-prev" class="pm-secondary" type="button" aria-label="Câu trước">⏮</button>
           <button id="pm-listen-toggle" class="pm-primary" type="button">Phát</button>

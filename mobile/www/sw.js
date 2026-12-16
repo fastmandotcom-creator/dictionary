@@ -9,7 +9,7 @@
  * Registered in index.html:
  *   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
  */
-const CACHE = 'dict-learn-v37'; // v37: equal button type scale, no duplicate live line
+const CACHE = 'dict-learn-v38'; // v38: full bilingual listening deck, no layout shift
 
 // Core app shell (always cached; revalidated on each navigate)
 const SHELL = [

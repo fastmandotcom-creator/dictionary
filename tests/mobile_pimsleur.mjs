@@ -54,9 +54,9 @@ const IDS = [
   'pm-done', 'pm-done-title', 'pm-done-sub',
   'pm-score-num', 'pm-next', 'pm-again', 'pm-home-btn',
   'pm-listen-screen', 'pm-listen-counter', 'pm-listen-close',
-  'pm-listen-meaning', 'pm-listen-prev', 'pm-listen-toggle',
+  'pm-listen-word', 'pm-listen-meaning', 'pm-listen-prev', 'pm-listen-toggle',
   'pm-listen-next', 'pm-listen-speed', 'pm-listen-sleep',
-  'pm-listen-line', 'pm-toast',
+  'pm-listen-ex-target', 'pm-listen-ex-base', 'pm-toast',
 ];
 
 function buildSandbox() {
@@ -212,8 +212,11 @@ async function main() {
   // 7) listening shows the line being spoken
   const firstListen = win.Pimsleur.session().queue[0].item;
   els['pm-listen'].dispatch('click');
-  assert.strictEqual(els['pm-listen-line'].textContent, firstListen.wv, 'listening line = spoken VI word');
-  assert.ok(els['pm-listen-meaning'].classList.contains('hidden'), 'duplicate meaning hidden while the same line is spoken');
+  assert.strictEqual(els['pm-listen-meaning'].textContent, firstListen.wv, 'base text shown');
+  assert.strictEqual(els['pm-listen-word'].textContent, firstListen.we || firstListen.s, 'target text shown');
+  assert.ok(els['pm-listen-ex-target'].textContent, 'target example shown');
+  assert.ok(els['pm-listen-ex-base'].textContent, 'base example shown');
+  assert.ok(els['pm-listen-meaning'].classList.contains('pm-listen-active'), 'spoken row highlighted');
   // settings must return to the listening screen, not to home
   els['pm-settings-open'].dispatch('click');
   assert.ok(!els['pm-settings'].classList.contains('hidden'), 'settings open from listening');
