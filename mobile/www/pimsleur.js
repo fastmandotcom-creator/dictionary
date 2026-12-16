@@ -740,6 +740,32 @@
     saveResume();
     renderStep();
   }
+  // Pure SRS step: expanding intervals with an ease factor (SM-2 style,
+  // capped at 180 days). "Gần đúng" keeps the item alive but barely grows
+  // the gap; "Chưa được" resets it. Kept pure so the schedule is testable.
+  function nextSrs(prev, kind) {
+    var ease = prev && prev.ease ? prev.ease : 2.3;
+    var reps = prev && prev.reps ? prev.reps : 0;
+    var interval;
+    if (kind === "again") {
+      interval = 1;
+      reps = 0;
+      ease = Math.max(1.3, ease - 0.2);
+    } else if (kind === "hard") {
+      reps += 1;
+      interval = Math.max(1, Math.min(60, Math.round((prev && prev.interval ? prev.interval : 2) * 1.2)));
+      ease = Math.max(1.3, ease - 0.05);
+    } else {
+      reps += 1;
+      interval = reps === 1 ? 1
+        : Math.min(180, Math.max(3, Math.round((prev && prev.interval ? prev.interval : 3) * ease)));
+      ease = Math.min(2.8, ease + 0.05);
+    }
+    return {
+      correct: kind !== "again", interval: interval, reps: reps, ease: ease,
+      due: isoAfter(interval), last: todayISO()
+    };
+  }
   function grade(kind) {
     if (!session || session.phase !== "answer" || session.stage !== 1) return;
     var q = current();
@@ -749,30 +775,7 @@
     var first = !Object.prototype.hasOwnProperty.call(session.results, id);
     if (first) {
       session.results[id] = ok;
-      // Expanding intervals with an ease factor (SM-2 style, capped at 180
-      // days). "Gần đúng" keeps the item alive but barely grows the gap.
-      var prev = progress.items[id] || null;
-      var ease = prev && prev.ease ? prev.ease : 2.3;
-      var reps = prev && prev.reps ? prev.reps : 0;
-      var interval;
-      if (kind === "again") {
-        interval = 1;
-        reps = 0;
-        ease = Math.max(1.3, ease - 0.2);
-      } else if (kind === "hard") {
-        reps += 1;
-        interval = Math.max(1, Math.min(60, Math.round((prev && prev.interval ? prev.interval : 2) * 1.2)));
-        ease = Math.max(1.3, ease - 0.05);
-      } else {
-        reps += 1;
-        interval = reps === 1 ? 1
-          : Math.min(180, Math.max(3, Math.round((prev && prev.interval ? prev.interval : 3) * ease)));
-        ease = Math.min(2.8, ease + 0.05);
-      }
-      progress.items[id] = {
-        correct: ok, interval: interval, reps: reps, ease: ease,
-        due: isoAfter(interval), last: todayISO()
-      };
+      progress.items[id] = nextSrs(progress.items[id] || null, kind);
       // Re-ask a missed item once at the end of the same session; retries
       // never change the 80% score.
       if (kind === "again") session.queue.push({ item: q.item, review: q.review, retry: true });
@@ -1296,6 +1299,7 @@
     progress: function () { return progress; },
     session: function () { return session; },
     canGo: canGo,
+    nextSrs: nextSrs,
     phase: function () { return session ? session.phase : null; },
     listenCanGo: listenCanGo,
     listenPhase: function () { return listening.state; },

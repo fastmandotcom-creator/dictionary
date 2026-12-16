@@ -762,6 +762,36 @@ async function batchTests() {
     console.log('OK  stale TTS completion ignored (no display/audio desync)');
   }
 
+  // SRS schedule: 1 -> 3 -> 7 -> ... capped at 180 days; ease moves per grade.
+  {
+    const { win } = buildSandbox();
+    await wait(80);
+    const nextSrs = win.Pimsleur.nextSrs;
+    assert.ok(nextSrs, 'SRS step exposed');
+    // Real chain of successes from scratch.
+    let rec = null;
+    const chain = [];
+    for (let i = 0; i < 40; i++) { rec = nextSrs(rec, 'right'); chain.push(rec.interval); }
+    assert.deepStrictEqual(chain.slice(0, 3), [1, 3, 7], 'expanding 1/3/7: ' + chain.slice(0, 5).join('/'));
+    for (let i = 1; i < chain.length; i++) assert.ok(chain[i] >= chain[i - 1], 'never shrinks');
+    assert.strictEqual(Math.max(...chain), 180, 'capped at 180 days');
+    assert.strictEqual(chain[chain.length - 1], 180, 'stays at the cap');
+    // Ease: +0.05 capped at 2.8 on a good answer.
+    assert.strictEqual(nextSrs({ ease: 2.75, interval: 100, reps: 5 }, 'right').ease, 2.8, 'ease cap 2.8');
+    // 'Gần đúng' (hard): ease -0.05 with a 1.3 floor, interval x1.2 capped at 60.
+    assert.strictEqual(nextSrs({ ease: 1.32, interval: 50, reps: 2 }, 'hard').ease, 1.3, 'hard ease floor');
+    assert.strictEqual(nextSrs({ ease: 2.3, interval: 100, reps: 2 }, 'hard').interval, 60, 'hard interval cap');
+    // 'Chưa được' (again): ease -0.2 with a 1.3 floor, interval reset, reps reset.
+    const again = nextSrs({ ease: 1.4, interval: 100, reps: 9 }, 'again');
+    assert.strictEqual(again.ease, 1.3, 'again ease floor');
+    assert.strictEqual(again.interval, 1, 'again resets the interval');
+    assert.strictEqual(again.reps, 0, 'again resets reps');
+    assert.strictEqual(again.correct, false, 'again is not a success');
+    // First ever success.
+    assert.strictEqual(nextSrs(null, 'right').interval, 1, 'first success = 1 day');
+    console.log('OK  SRS 1/3/7 -> 180 cap + ease floors/caps');
+  }
+
   // Voice variety: stable per word, spread across world accents.
   const vl = win.Pimsleur.voiceLang;
   assert.strictEqual(vl({ id: 'WORD_A' }, 'en'), vl({ id: 'WORD_A' }, 'en'), 'voice stable for a word');
