@@ -33,6 +33,15 @@ public class DictTTSPluginUnitTest {
     }
 
     @Test
+    public void nativeLocale_keepsWorldAccentVariants() {
+        assertEquals("en-GB", TtsSynthesizer.nativeLocale("en-GB"));
+        assertEquals("en-AU", TtsSynthesizer.nativeLocale("en_au"));
+        assertEquals("es-MX", TtsSynthesizer.nativeLocale("es-MX"));
+        assertEquals("en-US", TtsSynthesizer.nativeLocale("en"));
+        assertEquals("vi-VN", TtsSynthesizer.nativeLocale("vi-VN"));
+    }
+
+    @Test
     public void normalizeWav_parsesSubchunksAfterRiffHeader_andPreservesSignedSamples() throws Exception {
         // Construct a valid RIFF/WAVE with a JUNK chunk before data, and quiet
         // positive/negative samples whose low bytes have bit 7 set (>= 0x80).

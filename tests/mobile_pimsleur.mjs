@@ -332,6 +332,16 @@ async function batchTests() {
   console.log('OK  answer read 3x: normal 1.0, slow 0.75, slower 0.55');
 }
 
+  // Voice variety: stable per word, spread across world accents.
+  const vl = win.Pimsleur.voiceLang;
+  assert.strictEqual(vl({ id: 'WORD_A' }, 'en'), vl({ id: 'WORD_A' }, 'en'), 'voice stable for a word');
+  const accents = new Set();
+  for (let i = 0; i < 60; i++) accents.add(vl({ id: 'WORD_' + i }, 'en'));
+  assert.ok(accents.size >= 5, 'accents spread across words: ' + accents.size);
+  assert.ok(/^en-[A-Z]{2}$/.test(vl({ id: 'WORD_1' }, 'en')), 'locale-tagged voice');
+  assert.strictEqual(vl({ id: 'WORD_1' }, 'ja'), 'ja', 'single-voice languages unchanged');
+  console.log('OK  per-word world voices (' + accents.size + ' accents over 60 words)');
+
   await batchTests();
 
   console.log('\nALL PIMSLEUR MODE TESTS PASSED');

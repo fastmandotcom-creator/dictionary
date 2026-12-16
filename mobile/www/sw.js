@@ -9,7 +9,7 @@
  * Registered in index.html:
  *   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
  */
-const CACHE = 'dict-learn-v38'; // v38: full bilingual listening deck, no layout shift
+const CACHE = 'dict-learn-v39'; // v39: stable world accent per word
 
 // Core app shell (always cached; revalidated on each navigate)
 const SHELL = [

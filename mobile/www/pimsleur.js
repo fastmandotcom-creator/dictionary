@@ -43,6 +43,28 @@
   // Progress is per language pair; the old "…_vi_en" key still matches.
   function storeKey() { return "dict_pimsleur_v1_" + baseLang() + "_" + targetLang(); }
 
+  // Each word gets a stable accent from the target language's world voices.
+  // Hashing the item id keeps a word's voice the same across replays, lessons
+  // and listening, while different words spread across accents naturally.
+  var VOICE_VARIANTS = {
+    en: ["en-US", "en-GB", "en-AU", "en-IN", "en-CA", "en-NZ", "en-ZA", "en-IE", "en-SG"],
+    es: ["es-ES", "es-MX", "es-AR", "es-CO", "es-CL", "es-US"],
+    fr: ["fr-FR", "fr-CA", "fr-BE", "fr-CH"],
+    de: ["de-DE", "de-AT", "de-CH"],
+    pt: ["pt-BR", "pt-PT", "pt-AO"],
+    it: ["it-IT", "it-CH"],
+    ar: ["ar-SA", "ar-EG", "ar-AE", "ar-MA"],
+    ru: ["ru-RU"], ja: ["ja-JP"], ko: ["ko-KR"],
+    zh: ["zh-CN", "zh-TW"], hi: ["hi-IN"], vi: ["vi-VN"]
+  };
+  function voiceLang(item, lang) {
+    var list = VOICE_VARIANTS[lang] || [];
+    if (list.length < 2) return lang;
+    var h = 0, key = String((item && item.id) || "") + "|" + lang;
+    for (var i = 0; i < key.length; i++) h = (h * 31 + key.charCodeAt(i)) | 0;
+    return list[Math.abs(h) % list.length];
+  }
+
   var $ = function (id) { return D.getElementById(id) || null; };
   var els = {};
   var data = null;            // { concepts: [], pool: [] }
@@ -606,12 +628,12 @@
       later(function () {
         if (!stillHere()) return;
         var c = current();
-        speak(stageAnswer(c), targetLang(), speed).then(function (ok) {
+        speak(stageAnswer(c), voiceLang(c.item, targetLang()), speed).then(function (ok) {
           if (ok && next) sayAgain(next.speed, next.next);
         });
       }, 650);
     }
-    speak(stageAnswer(q), targetLang(), practiceSpeed()).then(function (ok) {
+    speak(stageAnswer(q), voiceLang(q.item, targetLang()), practiceSpeed()).then(function (ok) {
       if (!ok) return;
       sayAgain(Math.max(0.5, practiceSpeed() * 0.75),
         { speed: Math.max(0.5, practiceSpeed() * 0.55), next: null });
@@ -785,7 +807,7 @@
       word: it.we || it.s, meaning: it.wv || it.h,
       ro: "", ipa: "",
       exTarget: it.s, exBase: it.h,
-      targetLang: targetLang(), baseLang: baseLang(), drills: []
+      targetLang: voiceLang(it, targetLang()), baseLang: baseLang(), drills: []
     };
   }
   function readingSpeed() {
@@ -931,12 +953,13 @@
     renderListen();
     var token = ++listening.token;
     var speed = listening.speed;
+    var vlang = voiceLang(it, targetLang());
     var steps = [
       { t: it.wv || it.h, l: baseLang(), sp: null, gap: 900, role: "meaning", note: "Nghe nghĩa…" },
-      { t: it.we || it.s, l: targetLang(), sp: speed, gap: 600, role: "word", note: "Nghe ngoại ngữ…" },
-      { t: it.we || it.s, l: targetLang(), sp: Math.max(0.65, speed * 0.75), gap: 1000, role: "repeat", note: "Nhắc lại chậm…" },
-      { t: it.we || it.s, l: targetLang(), sp: Math.max(0.5, speed * 0.55), gap: 1000, role: "repeat", note: "Nghe chậm hơn nữa…" },
-      { t: it.s, l: targetLang(), sp: speed, gap: 1400, role: "ex_target", note: "Nghe câu ví dụ…" }
+      { t: it.we || it.s, l: vlang, sp: speed, gap: 600, role: "word", note: "Nghe ngoại ngữ…" },
+      { t: it.we || it.s, l: vlang, sp: Math.max(0.65, speed * 0.75), gap: 1000, role: "repeat", note: "Nhắc lại chậm…" },
+      { t: it.we || it.s, l: vlang, sp: Math.max(0.5, speed * 0.55), gap: 1000, role: "repeat", note: "Nghe chậm hơn nữa…" },
+      { t: it.s, l: vlang, sp: speed, gap: 1400, role: "ex_target", note: "Nghe câu ví dụ…" }
     ];
     (function run(i) {
       if (!listening.playing || token !== listening.token) return;
@@ -1151,6 +1174,7 @@
     setActive: setActive,
     boot: boot,
     progress: function () { return progress; },
-    session: function () { return session; }
+    session: function () { return session; },
+    voiceLang: voiceLang
   };
 })();

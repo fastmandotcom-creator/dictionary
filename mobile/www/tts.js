@@ -146,6 +146,16 @@
         } catch (e) {}
         var u = new window.SpeechSynthesisUtterance(text);
         u.lang = TTS.mapLang(lang);
+        // Pick the concrete voice matching the requested accent variant.
+        try {
+          var vs = synth.getVoices() || [], want = String(u.lang || "").toLowerCase();
+          for (var vi = 0; vi < vs.length; vi++) {
+            if (vs[vi] && vs[vi].lang && String(vs[vi].lang).toLowerCase() === want) {
+              u.voice = vs[vi];
+              break;
+            }
+          }
+        } catch (e) {}
         if (opts && typeof opts.speed === "number") u.rate = opts.speed;
         if (opts && opts.awaitEnd) {
           return new Promise(function (resolve) {

@@ -841,9 +841,16 @@ public final class TtsSynthesizer {
         return true;
     }
 
-    private String nativeLocale(String lang) {
+    static String nativeLocale(String lang) {
         if (lang == null) return "en-US";
-        switch (lang) {
+        // Locale-tagged voices chosen per word (en-GB, en-AU, es-MX, ...).
+        String tag = lang.trim().replace('_', '-');
+        java.util.regex.Matcher m = java.util.regex.Pattern
+            .compile("^([a-zA-Z]{2,3})-([a-zA-Z]{2,4})$").matcher(tag);
+        if (m.matches()) {
+            return m.group(1).toLowerCase(Locale.US) + "-" + m.group(2).toUpperCase(Locale.US);
+        }
+        switch (tag) {
             case "zh": case "zh-CN": case "cmn": return "zh-CN";
             case "zh-TW": return "zh-TW";
             case "pt": case "pt-BR": return "pt-BR";
@@ -932,7 +939,9 @@ public final class TtsSynthesizer {
             if (locale.getScript().equals("Hant") || country.equals("TW")) return "zh-TW";
             return "zh-CN";
         }
-        return language;
+        // Keep the accent variant (en-GB, es-MX, ...) when the learner chose one.
+        String country = locale.getCountry();
+        return country.isEmpty() ? language : language + "-" + country;
     }
 
     private String enc(String s) {
