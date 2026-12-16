@@ -34,6 +34,7 @@ repositories {
 }
 
 dependencies {
+    testImplementation "junit:junit:" + rootProject.ext.junitVersion
     implementation project(':capacitor-android')
     implementation "androidx.appcompat:appcompat:" + rootProject.ext.androidxAppCompatVersion
 }

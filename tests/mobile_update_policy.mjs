@@ -255,6 +255,44 @@ async function main() {
     console.log('OK  Android native-bridge.js binding (DictUpdate + App + Browser without registerPlugin)');
   }
 
+  // The install step is offered only for a download the native side verified.
+  {
+    const { win, els } = buildSandbox({ versionMeta: null });
+    const calls = { install: 0, browser: null };
+    win.Capacitor = {
+      Plugins: {
+        DictUpdate: {
+          info: async () => ({ versionCode: 9, lastUpdateTime: 1000, unmetered: true }),
+          download: async () => { throw new Error("The download's SHA-256 does not match GitHub's"); },
+          install: async () => { calls.install++; return {}; },
+          addListener: () => ({ remove() {} }),
+        },
+        App: { getInfo: async () => ({ version: '1.8.0', build: '10' }) },
+        Browser: { open: async (o) => { calls.browser = o.url; } },
+      },
+      isPluginAvailable: (n) => Object.prototype.hasOwnProperty.call(win.Capacitor.Plugins, n),
+    };
+    win.AppUpdate._bindNative();
+    await win.AppUpdate.loadMeta();
+    await new Promise((r) => setTimeout(r, 20));
+    const rel = { version: '2.0.0', apk: 'https://github.com/fastmandotcom-creator/dictionary/releases/download/v2.0.0/dict-learn-v2.0.0-android.apk', sha256: 'ab'.repeat(32) };
+    const dl = win.document.getElementById('ub-dl');
+    const before = dl.textContent;
+    await win.AppUpdate.download(rel); // native checksum rejection
+    assert.strictEqual(calls.install, 0, 'install not offered for a bad checksum');
+    assert.strictEqual(dl.textContent, before, 'install button unchanged after a bad checksum');
+    const toast = win.document.getElementById('toast').textContent;
+    assert.ok(String(toast).includes('Không tải được'), 'user told: ' + toast);
+    assert.strictEqual(calls.browser, null, 'checksum failure never opens the release page');
+    // A native result without a digest is unverified: no one-tap install either.
+    win.Capacitor.Plugins.DictUpdate.download = async () => ({ path: '/tmp/u.apk' });
+    await win.AppUpdate.download(rel);
+    assert.strictEqual(calls.install, 0, 'install not offered for an unverified download');
+    assert.strictEqual(dl.textContent, before, 'install button unchanged without a digest');
+    assert.strictEqual(calls.browser, rel.apk, 'falls back to the release page');
+    console.log('OK  install offered only for a verified download');
+  }
+
   console.log('\nALL DUOSUB-STYLE UPDATE POLICY TESTS PASSED');
 }
 

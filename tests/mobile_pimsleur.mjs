@@ -1307,6 +1307,27 @@ async function batchTests() {
     console.log('OK  Android back leaves settings, listening and lesson in order');
   }
 
+  // Network failure while loading language data: error + retry, then recover.
+  {
+    let realFetch = null;
+    const { win, els } = buildSandbox((w) => {
+      realFetch = w.fetch;
+      w.fetch = (url) => (String(url).indexOf('lang/en.json') >= 0
+        ? Promise.reject(new Error('offline'))
+        : realFetch(url));
+    });
+    await wait(120);
+    assert.ok(!els['pm-error'].classList.contains('hidden'), 'error shown');
+    assert.ok(els['pm-error'].textContent.indexOf('offline') >= 0, 'message: ' + els['pm-error'].textContent);
+    assert.ok(!els['pm-retry'].classList.contains('hidden'), 'retry offered');
+    assert.ok(els['pm-home'].classList.contains('hidden'), 'home not shown');
+    win.fetch = realFetch; // network is back
+    els['pm-retry'].dispatch('click');
+    await wait(150);
+    assert.ok(!els['pm-home'].classList.contains('hidden'), 'retry recovers');
+    console.log('OK  network failure during language load shows an error and retries');
+  }
+
   console.log('\nALL PIMSLEUR MODE TESTS PASSED');
 }
 main().catch((e) => { console.error('FAIL', e); process.exit(1); });

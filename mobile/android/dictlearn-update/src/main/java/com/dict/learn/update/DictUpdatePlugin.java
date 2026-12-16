@@ -208,7 +208,7 @@ public class DictUpdatePlugin extends Plugin {
             throw new UpdateError("Could not keep the download", "DOWNLOAD_FAILED");
         }
         String sha = String.join("", formatHex(digest.digest()));
-        if (!expectedSha.isEmpty() && !expectedSha.equalsIgnoreCase(sha)) {
+        if (!checksumMatches(expectedSha, sha)) {
             apk.delete();
             throw new UpdateError("The download's SHA-256 does not match GitHub's", "CHECKSUM");
         }
@@ -218,6 +218,16 @@ public class DictUpdatePlugin extends Plugin {
         r.put("sha256", sha);
         r.put("size", read);
         return r;
+    }
+
+    /**
+     * GitHub's published SHA-256 must match the downloaded bytes. An empty
+     * expected value means the release published no checksum (kept for
+     * compatibility); any published value must match, case-insensitively.
+     */
+    static boolean checksumMatches(String expected, String actual) {
+        if (expected == null || expected.isEmpty()) return true;
+        return actual != null && expected.equalsIgnoreCase(actual);
     }
 
     private static java.util.List<String> formatHex(byte[] bytes) {
