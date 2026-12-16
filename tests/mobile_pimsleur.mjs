@@ -332,6 +332,57 @@ async function batchTests() {
   console.log('OK  answer read 3x: normal 1.0, slow 0.75, slower 0.55');
 }
 
+  // Sub-flows (listening, settings) are explicit state machines too.
+  {
+    const { win, els } = buildSandbox();
+    await wait(80);
+    for (let i = 0; i < 150 && els['pm-home'].classList.contains('hidden'); i++) await wait(20);
+    els['pm-safety-ok'].dispatch('click');
+
+    // Settings modal: closed <-> open only.
+    assert.ok(win.Pimsleur.settingsCanGo('closed', 'open') && win.Pimsleur.settingsCanGo('open', 'closed'));
+    assert.ok(!win.Pimsleur.settingsCanGo('open', 'open'), 'settings cannot open twice');
+    els['pm-settings-open'].dispatch('click');
+    assert.strictEqual(win.Pimsleur.settingsPhase(), 'open', 'settings opens');
+    els['pm-settings-open'].dispatch('click');
+    assert.strictEqual(win.Pimsleur.settingsPhase(), 'open', 'double open is a no-op');
+    els['pm-settings-close'].dispatch('click');
+    assert.strictEqual(win.Pimsleur.settingsPhase(), 'closed', 'settings closes');
+    els['pm-settings-close'].dispatch('click');
+    assert.strictEqual(win.Pimsleur.settingsPhase(), 'closed', 'double close is a no-op');
+
+    // Listening playback: idle -> playing <-> paused -> idle.
+    assert.ok(win.Pimsleur.listenCanGo('idle', 'playing'));
+    assert.ok(win.Pimsleur.listenCanGo('playing', 'paused') && win.Pimsleur.listenCanGo('paused', 'playing'));
+    assert.ok(win.Pimsleur.listenCanGo('playing', 'idle') && win.Pimsleur.listenCanGo('paused', 'idle'));
+    assert.ok(!win.Pimsleur.listenCanGo('idle', 'paused'), 'cannot pause what never started');
+    assert.ok(!win.Pimsleur.listenCanGo('idle', 'idle'));
+    els['pm-listen'].dispatch('click');
+    assert.strictEqual(win.Pimsleur.listenPhase(), 'playing', 'listening starts playing');
+    els['pm-listen-toggle'].dispatch('click');
+    assert.strictEqual(win.Pimsleur.listenPhase(), 'paused', 'toggle pauses');
+    els['pm-listen-toggle'].dispatch('click');
+    assert.strictEqual(win.Pimsleur.listenPhase(), 'playing', 'toggle resumes');
+    // Opening settings pauses; closing resumes the same state machine.
+    els['pm-settings-open'].dispatch('click');
+    assert.strictEqual(win.Pimsleur.listenPhase(), 'paused', 'settings pauses listening');
+    els['pm-settings-close'].dispatch('click');
+    assert.strictEqual(win.Pimsleur.listenPhase(), 'playing', 'closing settings resumes listening');
+    els['pm-listen-close'].dispatch('click');
+    assert.strictEqual(win.Pimsleur.listenPhase(), 'idle', 'closing listening stops it');
+
+    // A second open used to repoint the return target at home (the lesson is
+    // hidden while settings is shown), so closing landed on the wrong screen.
+    els['pm-start'].dispatch('click');
+    await wait(10);
+    els['pm-settings-open'].dispatch('click');
+    els['pm-settings-open'].dispatch('click'); // illegal open -> open
+    els['pm-settings-close'].dispatch('click');
+    assert.ok(!els['pm-step'].classList.contains('hidden'), 'double open still returns to the lesson');
+    assert.ok(els['pm-home'].classList.contains('hidden'), 'double open does not fall back to home');
+    console.log('OK  listening + settings sub-flows reject illegal transitions');
+  }
+
   // Explicit flow state machine: only legal transitions move the phase.
   {
     const { win, els } = buildSandbox();

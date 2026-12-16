@@ -102,6 +102,20 @@
   var lastBack = 0;
   var toastTimer = null;
   var listening = { playing: false, index: 0, token: 0, nativeStarted: false, speed: 1 };
+  // Passive listening: idle -> playing <-> paused -> idle.
+  var listenState = "idle";
+  var LISTEN_FLOW = {
+    idle:    { playing: 1 },
+    playing: { paused: 1, idle: 1 },
+    paused:  { playing: 1, idle: 1 }
+  };
+  function listenCanGo(from, to) { return !!(LISTEN_FLOW[from] && LISTEN_FLOW[from][to]); }
+  function setListenState(to) {
+    if (!listenCanGo(listenState, to)) return false;
+    listenState = to;
+    listening.playing = to === "playing";
+    return true;
+  }
 
   function pad(n) { return String(n).padStart(2, "0"); }
   function todayISO() {
@@ -470,8 +484,18 @@
   }
   var settingsReturn = null;
   var settingsWasPlaying = false;
+  // Settings is a modal: closed <-> open, never open twice.
+  var settingsState = "closed";
+  var SETTINGS_FLOW = { closed: { open: 1 }, open: { closed: 1 } };
+  function settingsCanGo(from, to) { return !!(SETTINGS_FLOW[from] && SETTINGS_FLOW[from][to]); }
+  function setSettingsState(to) {
+    if (!settingsCanGo(settingsState, to)) return false;
+    settingsState = to;
+    return true;
+  }
   function visible(el) { return !!el && !el.classList.contains("hidden"); }
   function openSettings() {
+    if (!setSettingsState("open")) return; // already open
     var listenOpen = visible(els["pm-listen-screen"]);
     var stepOpen = visible(els["pm-step"]);
     var doneOpen = visible(els["pm-done"]);
@@ -488,6 +512,7 @@
     syncSettings();
   }
   function closeSettings() {
+    if (!setSettingsState("closed")) return; // not open
     show(els["pm-settings"], false);
     var back = settingsReturn;
     var resumeAudio = settingsWasPlaying;
@@ -911,7 +936,13 @@
   function listenPlay() {
     var list = listenList();
     if (!list.length) return;
-    listening.playing = true;
+    if (listenState === "playing") {
+      if (listening.nativeStarted && nativeAudioAvailable()) {
+        try { window.TTS.audio.resume(); } catch (e) {}
+      }
+      return;
+    }
+    if (!setListenState("playing")) return;
     if (!nativeAudioAvailable() && !listening.sleepAt) {
       var mins = sleepMinutes();
       listening.sleepAt = mins ? Date.now() + mins * 60000 : 0;
@@ -947,7 +978,7 @@
     webListenStep();
   }
   function listenPause() {
-    listening.playing = false;
+    setListenState("paused"); // no-op unless it was playing
     listening.token++;
     if (listening.nativeStarted && nativeAudioAvailable()) {
       try { window.TTS.audio.pause(); } catch (e) {}
@@ -957,6 +988,7 @@
   }
   function listenStop() {
     listenPause();
+    setListenState("idle");
     if (listening.nativeStarted && nativeAudioAvailable()) {
       try { window.TTS.audio.stop(); } catch (e) {}
     }
@@ -1155,7 +1187,8 @@
           if (st.stepText) showListenLine(st.stepText);
           if (st.total) text(els["pm-listen-counter"], ((st.index || 0) + 1) + " / " + st.total);
           if (st.status) {
-            listening.playing = st.status === "playing" || st.status === "loading";
+            var want = (st.status === "playing" || st.status === "loading") ? "playing" : "paused";
+            setListenState(want); // idle -> paused is rejected (never started)
             if (els["pm-listen-toggle"]) {
               els["pm-listen-toggle"].textContent = listening.playing ? "Tạm dừng" : "Phát";
             }
@@ -1243,6 +1276,10 @@
     session: function () { return session; },
     canGo: canGo,
     phase: function () { return session ? session.phase : null; },
+    listenCanGo: listenCanGo,
+    listenPhase: function () { return listenState; },
+    settingsCanGo: settingsCanGo,
+    settingsPhase: function () { return settingsState; },
     voiceLang: voiceLang
   };
 })();

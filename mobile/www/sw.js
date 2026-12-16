@@ -9,7 +9,7 @@
  * Registered in index.html:
  *   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
  */
-const CACHE = 'dict-learn-v42'; // v42: explicit flow state machine
+const CACHE = 'dict-learn-v43'; // v43: listening + settings state machines
 
 // Core app shell (always cached; revalidated on each navigate)
 const SHELL = [
