@@ -325,14 +325,26 @@ async function batchTests() {
     spoken.push({ text, lang, speed: opts && opts.speed });
     return Promise.resolve({ ok: true });
   };
-  const expectedAnswer = win.Pimsleur.session().queue[0].item.we;
+  const stdLang = win.Pimsleur.standardVoiceLang('en');
+  const expectedItem = win.Pimsleur.session().queue[0].item;
+  // Force an accent that differs from the standard so the middle read is
+  // provably not the canonical voice.
+  let forced = 0;
+  while (win.Pimsleur.voiceLang(expectedItem, 'en') === stdLang && forced < 50) {
+    expectedItem.id = 'FORCE_' + (++forced);
+  }
+  const expectedVariant = win.Pimsleur.voiceLang(expectedItem, 'en');
+  assert.notStrictEqual(expectedVariant, stdLang, 'test item has a non-standard accent');
+  const expectedAnswer = expectedItem.we;
   const before = spoken.length;
   els['pm-reveal'].dispatch('click');
   await wait(1500);
   const answerReads = spoken.slice(before).filter((c) => c.text === expectedAnswer);
   assert.strictEqual(answerReads.length, 3, 'answer spoken 3 times: ' + JSON.stringify(spoken.slice(before)));
   assert.deepStrictEqual(answerReads.map((c) => c.speed), [1, 0.75, 0.55], 'normal -> slow -> slower');
-  console.log('OK  answer read 3x: normal 1.0, slow 0.75, slower 0.55');
+  assert.deepStrictEqual(answerReads.map((c) => c.lang), [stdLang, expectedVariant, stdLang],
+    'standard -> variant -> standard: ' + JSON.stringify(answerReads));
+  console.log('OK  answer read 3x: standard, variant, standard (1.0 / 0.75 / 0.55)');
 }
 
   // markLessonKnown: unlocks n lessons, schedules 60 days, drops the resume.

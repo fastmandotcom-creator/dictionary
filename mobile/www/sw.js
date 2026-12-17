@@ -9,7 +9,7 @@
  * Registered in index.html:
  *   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
  */
-const CACHE = 'dict-learn-v64'; // v64: empty-playlist guard test
+const CACHE = 'dict-learn-v65'; // v65: standard voice first and last on answer reads
 
 // Core app shell (always cached; revalidated on each navigate)
 const SHELL = [

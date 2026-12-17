@@ -64,6 +64,13 @@
     for (var i = 0; i < key.length; i++) h = (h * 31 + key.charCodeAt(i)) | 0;
     return list[Math.abs(h) % list.length];
   }
+  // The canonical voice for a language: the first world variant. The answer
+  // chain starts and ends with it, so the learner's last impression is the
+  // standard pronunciation; only the middle shadow read uses a variant.
+  function standardVoiceLang(lang) {
+    var list = VOICE_VARIANTS[lang] || [];
+    return list.length ? list[0] : lang;
+  }
 
   var $ = function (id) { return D.getElementById(id) || null; };
   var els = {};
@@ -705,26 +712,28 @@
     var q = current();
     if (!q) return;
     var spokenId = q.item.id, spokenStage = session.stage;
-    // Say the answer three times: normal, slow, slower. Each repeat is
-    // guarded so moving on never leaves stale audio behind.
+    // Say the answer three times: normal, slow, slower. The first and last
+    // reads use the canonical voice so the learner always ends on the standard
+    // pronunciation; the middle read uses the item's world accent.
     function stillHere() {
       var c = current();
       return !!(session && session.phase === "answer" && c
         && c.item.id === spokenId && session.stage === spokenStage);
     }
-    function sayAgain(speed, next) {
+    var standardLang = standardVoiceLang(targetLang());
+    function sayAgain(speed, lang, next) {
       later(function () {
         if (!stillHere()) return;
         var c = current();
-        speak(stageAnswer(c), voiceLang(c.item, targetLang()), speed).then(function (ok) {
-          if (ok && next) sayAgain(next.speed, next.next);
+        speak(stageAnswer(c), lang, speed).then(function (ok) {
+          if (ok && next) sayAgain(next.speed, next.lang, next.next);
         });
       }, 650);
     }
-    speak(stageAnswer(q), voiceLang(q.item, targetLang()), practiceSpeed()).then(function (ok) {
+    speak(stageAnswer(q), standardLang, practiceSpeed()).then(function (ok) {
       if (!ok || !stillHere()) return;
-      sayAgain(Math.max(0.5, practiceSpeed() * 0.75),
-        { speed: Math.max(0.5, practiceSpeed() * 0.55), next: null });
+      sayAgain(Math.max(0.5, practiceSpeed() * 0.75), voiceLang(q.item, targetLang()),
+        { speed: Math.max(0.5, practiceSpeed() * 0.55), lang: standardLang, next: null });
     });
     var isWord = session.stage === 0;
     show(els["pm-grade"], !isWord);
@@ -1321,6 +1330,7 @@
     listenPhase: function () { return listening.state; },
     settingsCanGo: settingsCanGo,
     settingsPhase: function () { return settingsState; },
-    voiceLang: voiceLang
+    voiceLang: voiceLang,
+    standardVoiceLang: standardVoiceLang
   };
 })();
