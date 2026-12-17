@@ -214,6 +214,20 @@ async function main() {
 
   // 7) listening shows the line being spoken
   const firstListen = win.Pimsleur.session().queue[0].item;
+  // Force an accent that differs from the standard so the middle read is
+  // provably not the canonical voice.
+  let lf = 0;
+  while (win.Pimsleur.voiceLang(firstListen, 'en') === win.Pimsleur.standardVoiceLang('en') && lf < 50) {
+    firstListen.id = 'LISTEN_FORCE_' + (++lf);
+  }
+  const listenStd = win.Pimsleur.standardVoiceLang('en');
+  const listenVariant = win.Pimsleur.voiceLang(firstListen, 'en');
+  assert.notStrictEqual(listenVariant, listenStd, 'listen item has a non-standard accent');
+  const listenSpoken = [];
+  win.TTS.speak = (text, lang, opts) => {
+    listenSpoken.push({ text, lang, speed: opts && opts.speed });
+    return Promise.resolve({ ok: true });
+  };
   els['pm-listen'].dispatch('click');
   assert.strictEqual(els['pm-listen-meaning'].textContent, firstListen.wv, 'base text shown');
   assert.strictEqual(els['pm-listen-word'].textContent, firstListen.we || firstListen.s, 'target text shown');
@@ -225,8 +239,14 @@ async function main() {
   assert.ok(!els['pm-settings'].classList.contains('hidden'), 'settings open from listening');
   els['pm-settings-close'].dispatch('click');
   assert.ok(!els['pm-listen-screen'].classList.contains('hidden'), 'back to listening after settings');
+  // The 3 word reads: standard, variant, standard (same rule as the lesson).
+  await wait(3600);
+  const listenWordReads = listenSpoken.filter((c) => c.text === (firstListen.we || firstListen.s));
+  assert.ok(listenWordReads.length >= 3, 'word read 3 times: ' + JSON.stringify(listenSpoken.slice(0, 6)));
+  assert.deepStrictEqual(listenWordReads.slice(0, 3).map((c) => c.lang), [listenStd, listenVariant, listenStd],
+    'listen: standard -> variant -> standard: ' + JSON.stringify(listenWordReads.slice(0, 3)));
   els['pm-listen-close'].dispatch('click');
-  console.log('OK  listening shows the current line + settings returns to it');
+  console.log('OK  listening shows the current line + standard/variant/standard reads');
 
   // 8) single-mode app: no legacy UI to fall back to
   assert.ok(body.classList.contains('pimsleur-mode'), 'still in single Pimsleur mode');
@@ -1202,7 +1222,7 @@ async function batchTests() {
       w.TTS.audio = {
         available: () => true,
         onState: () => {},
-        startQueue: () => { native.starts++; return Promise.resolve({ ok: true }); },
+        startQueue: (payload) => { native.starts++; native.payload = payload; return Promise.resolve({ ok: true }); },
         ensureNotificationPermission: () => {},
         pause: () => {}, resume: () => {}, seek: () => {}, updateConfig: () => {},
         stop: () => { native.stops++; }
@@ -1214,6 +1234,9 @@ async function batchTests() {
     els['pm-listen'].dispatch('click');
     await wait(5);
     assert.strictEqual(native.starts, 1, 'native queue started');
+    const firstTrack = native.payload.tracks[0];
+    assert.strictEqual(firstTrack.standardLang, 'en-US', 'native track carries the standard voice');
+    assert.ok(/^en-/.test(firstTrack.targetLang), 'native track carries a world accent: ' + firstTrack.targetLang);
     els['pm-settings-open'].dispatch('click');
     els['pm-target'].value = 'ja';
     els['pm-target'].dispatch('change');

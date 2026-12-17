@@ -383,6 +383,7 @@ public class DictTTSPlugin extends Plugin {
                 obj.optString("exBase", ""),
                 obj.optString("targetLang", "en"),
                 obj.optString("baseLang", "vi"),
+                obj.optString("standardLang", ""),
                 drills
             ));
         }

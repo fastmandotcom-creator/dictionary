@@ -44,6 +44,17 @@ public final class AudioQueueModels {
         return pass == 1 ? slowRepeatSpeed(speed) : slowerRepeatSpeed(speed);
     }
 
+    /**
+     * Voice per shadow pass. With a canonical locale and 3+ passes the first
+     * and last read use it, so the learner ends on the standard pronunciation;
+     * the middle passes keep the item's world accent.
+     */
+    public static String passLang(int pass, int count, String targetLang, String standardLang) {
+        String std = safeTrim(standardLang);
+        if (std.isEmpty() || count < 3) return targetLang;
+        return (pass == 0 || pass == count - 1) ? std : targetLang;
+    }
+
     private AudioQueueModels() {}
 
     public static final class AudioDrill {
@@ -66,6 +77,8 @@ public final class AudioQueueModels {
         public final String exBase;
         public final String targetLang;
         public final String baseLang;
+        /** Canonical locale for the first and last shadow read; empty = use targetLang. */
+        public final String standardLang;
         public final List<AudioDrill> drills;
 
         public AudioTrackItem(
@@ -80,6 +93,22 @@ public final class AudioQueueModels {
             String baseLang,
             List<AudioDrill> drills
         ) {
+            this(conceptId, word, meaning, romaji, ipa, exTarget, exBase, targetLang, baseLang, "", drills);
+        }
+
+        public AudioTrackItem(
+            String conceptId,
+            String word,
+            String meaning,
+            String romaji,
+            String ipa,
+            String exTarget,
+            String exBase,
+            String targetLang,
+            String baseLang,
+            String standardLang,
+            List<AudioDrill> drills
+        ) {
             this.conceptId = safeTrim(conceptId);
             this.word = safeTrim(word);
             this.meaning = safeTrim(meaning);
@@ -91,6 +120,7 @@ public final class AudioQueueModels {
             String bl = safeTrim(baseLang);
             this.targetLang = tl.isEmpty() ? "en" : tl;
             this.baseLang = bl.isEmpty() ? "vi" : bl;
+            this.standardLang = safeTrim(standardLang);
             this.drills = drills == null ? Collections.emptyList() : Collections.unmodifiableList(new ArrayList<>(drills));
         }
     }
@@ -266,7 +296,8 @@ public final class AudioQueueModels {
             speed,
             true,
             item.exTarget,
-            item.exBase
+            item.exBase,
+            item.standardLang
         );
 
         if (PRESET_QUICK.equals(preset)) {
@@ -289,7 +320,8 @@ public final class AudioQueueModels {
                 speed,
                 false,
                 item.exTarget,
-                item.exBase
+                item.exBase,
+                item.standardLang
             );
         }
 
@@ -313,7 +345,8 @@ public final class AudioQueueModels {
                         speed,
                         false,
                         "💼 " + d.target,
-                        d.base
+                        d.base,
+                        item.standardLang
                     );
                     added++;
                 }
@@ -336,7 +369,8 @@ public final class AudioQueueModels {
         float speed,
         boolean isWordBlock,
         String pairTarget,
-        String pairBase
+        String pairBase,
+        String standardLang
     ) {
         if (targetText.isEmpty()) return;
         boolean hasPrimary = !primaryText.isEmpty() && !primaryText.equalsIgnoreCase(targetText);
@@ -352,7 +386,7 @@ public final class AudioQueueModels {
                 String role = i == 0 ? targetFirstRole : targetRepeatRole;
                 long pause = (i < repeatCount - 1) ? repeatGap : blockEnd;
                 float stepSpeed = repeatSpeed(i, speed);
-                out.add(new UtteranceStep(role, targetText, targetLang, pause, pairTarget, pairBase, stepSpeed));
+                out.add(new UtteranceStep(role, targetText, passLang(i, repeatCount, targetLang, standardLang), pause, pairTarget, pairBase, stepSpeed));
             }
             return;
         }
@@ -363,7 +397,7 @@ public final class AudioQueueModels {
                 String role = i == 0 ? targetFirstRole : targetRepeatRole;
                 long pause = (i < repeatCount - 1) ? repeatGap : blockEnd;
                 float stepSpeed = repeatSpeed(i, speed);
-                out.add(new UtteranceStep(role, targetText, targetLang, pause, pairTarget, pairBase, stepSpeed));
+                out.add(new UtteranceStep(role, targetText, passLang(i, repeatCount, targetLang, standardLang), pause, pairTarget, pairBase, stepSpeed));
             }
             return;
         }
@@ -381,10 +415,10 @@ public final class AudioQueueModels {
             long pause = (i < preCount - 1) ? repeatGap : recallBeforePrimary;
             // lần 1 đọc thường; các lần sau (nếu repeat > 2) đọc chậm
             float stepSpeed = repeatSpeed(i, speed);
-            out.add(new UtteranceStep(role, targetText, targetLang, pause, pairTarget, pairBase, stepSpeed));
+            out.add(new UtteranceStep(role, targetText, passLang(i, repeatCount, targetLang, standardLang), pause, pairTarget, pairBase, stepSpeed));
         }
         out.add(new UtteranceStep(primaryRole, primaryText, primaryLang, scalePause(550L, speed), pairTarget, pairBase));
-        out.add(new UtteranceStep(targetRepeatRole, targetText, targetLang, blockEnd, pairTarget, pairBase, repeatSpeed(repeatCount - 1, speed)));
+        out.add(new UtteranceStep(targetRepeatRole, targetText, passLang(repeatCount - 1, repeatCount, targetLang, standardLang), blockEnd, pairTarget, pairBase, repeatSpeed(repeatCount - 1, speed)));
     }
 
     private static String safeTrim(String s) {

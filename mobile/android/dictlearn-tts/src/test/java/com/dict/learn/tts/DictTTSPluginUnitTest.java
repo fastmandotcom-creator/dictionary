@@ -110,6 +110,28 @@ public class DictTTSPluginUnitTest {
     }
 
     @Test
+    public void buildSteps_standardVoice_firstAndLastRead() {
+        AudioTrackItem track = new AudioTrackItem(
+            "HELLO", "hello", "xin chào", "", "", "Hello there.", "Xin chào.",
+            "en-GB", "vi", "en-US", java.util.Collections.emptyList()
+        );
+        AudioConfig three = new AudioConfig("deep", "base_first", 3, 1.0f, "none", false, false);
+        List<String> threeLangs = new java.util.ArrayList<>();
+        for (UtteranceStep s : AudioQueueModels.buildSteps(track, three)) {
+            if ("word".equals(s.role) || "repeat".equals(s.role)) threeLangs.add(s.lang);
+        }
+        assertEquals(java.util.Arrays.asList("en-US", "en-GB", "en-US"), threeLangs);
+
+        // Without a canonical voice (or with fewer than 3 passes) nothing changes.
+        AudioConfig two = new AudioConfig("deep", "base_first", 2, 1.0f, "none", false, false);
+        List<String> twoLangs = new java.util.ArrayList<>();
+        for (UtteranceStep s : AudioQueueModels.buildSteps(track, two)) {
+            if ("word".equals(s.role) || "repeat".equals(s.role)) twoLangs.add(s.lang);
+        }
+        assertEquals(java.util.Arrays.asList("en-GB", "en-GB"), twoLangs);
+    }
+
+    @Test
     public void nativeLocale_keepsWorldAccentVariants() {
         assertEquals("en-GB", TtsSynthesizer.nativeLocale("en-GB"));
         assertEquals("en-AU", TtsSynthesizer.nativeLocale("en_au"));

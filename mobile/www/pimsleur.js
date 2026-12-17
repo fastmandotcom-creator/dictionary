@@ -922,7 +922,8 @@
       word: it.we || it.s, meaning: it.wv || it.h,
       ro: "", ipa: "",
       exTarget: it.s, exBase: it.h,
-      targetLang: voiceLang(it, targetLang()), baseLang: baseLang(), drills: []
+      targetLang: voiceLang(it, targetLang()), baseLang: baseLang(),
+      standardLang: standardVoiceLang(targetLang()), drills: []
     };
   }
   function readingSpeed() {
@@ -1073,11 +1074,12 @@
     var token = listenStep();
     var speed = listening.speed;
     var vlang = voiceLang(it, targetLang());
+    var stdlang = standardVoiceLang(targetLang());
     var steps = [
       { t: it.wv || it.h, l: baseLang(), sp: null, gap: 900, role: "meaning", note: "Nghe nghĩa…" },
-      { t: it.we || it.s, l: vlang, sp: speed, gap: 600, role: "word", note: "Nghe ngoại ngữ…" },
+      { t: it.we || it.s, l: stdlang, sp: speed, gap: 600, role: "word", note: "Nghe ngoại ngữ…" },
       { t: it.we || it.s, l: vlang, sp: Math.max(0.65, speed * 0.75), gap: 1000, role: "repeat", note: "Nhắc lại chậm…" },
-      { t: it.we || it.s, l: vlang, sp: Math.max(0.5, speed * 0.55), gap: 1000, role: "repeat", note: "Nghe chậm hơn nữa…" },
+      { t: it.we || it.s, l: stdlang, sp: Math.max(0.5, speed * 0.55), gap: 1000, role: "repeat", note: "Nghe chậm hơn nữa…" },
       { t: it.s, l: vlang, sp: speed, gap: 1400, role: "ex_target", note: "Nghe câu ví dụ…" }
     ];
     (function run(i) {
