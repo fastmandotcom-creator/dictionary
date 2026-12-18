@@ -9,7 +9,7 @@
  * Registered in index.html:
  *   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
  */
-const CACHE = 'dict-learn-v68'; // v68: icon controls + overall progress
+const CACHE = 'dict-learn-v69'; // v69: SVG icon set + progress ring
 
 // Core app shell (always cached; revalidated on each navigate)
 const SHELL = [

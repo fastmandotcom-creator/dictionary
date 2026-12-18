@@ -16,6 +16,7 @@ const WWW = path.join(here, '..', 'mobile', 'www');
 class El {
   constructor(id) {
     this.id = id; this.children = []; this.dataset = {}; this.style = {};
+    this.attrs = {};
     this.disabled = false; this.textContent = ''; this.innerHTML = '';
     this.classList = {
       _s: new Set(),
@@ -29,6 +30,8 @@ class El {
     };
     this.listeners = {};
   }
+  setAttribute(k, v) { this.attrs[k] = String(v); }
+  getAttribute(k) { return this.attrs[k] == null ? null : this.attrs[k]; }
   addEventListener(t, f) { (this.listeners[t] = this.listeners[t] || []).push(f); }
   dispatch(t, ev = {}) {
     (this.listeners[t] || []).forEach((f) => f(ev));
@@ -44,7 +47,7 @@ class El {
 const IDS = [
   'pimsleur-screen', 'pm-safety', 'pm-safety-ok', 'pm-sound',
   'pm-loading', 'pm-error', 'pm-home', 'pm-kicker', 'pm-title',
-  'pm-progress-wrap', 'pm-progress-bar', 'pm-today', 'pm-streak', 'pm-start', 'pm-listen', 'pm-known',
+  'pm-progress-wrap', 'pm-progress-bar', 'pm-ring-fg', 'pm-overall-text', 'pm-today', 'pm-streak', 'pm-start', 'pm-listen', 'pm-known',
   'pm-settings', 'pm-settings-open', 'pm-settings-close', 'pm-base', 'pm-target', 'pm-speed', 'pm-batch', 'pm-theme',
   'pm-mic-toggle', 'pm-reset', 'pm-retry',
   'pm-step', 'pm-counter', 'pm-quit', 'pm-cue-wrap', 'pm-cue',
@@ -293,6 +296,8 @@ async function main() {
   assert.ok(els['pm-known'].textContent.includes('Chắc chắn'), 'first tap arms the action');
   els['pm-known'].dispatch('click');
   assert.ok(els['pm-kicker'].textContent.includes('BÀI 2'), 'next lesson shown: ' + els['pm-kicker'].textContent);
+  assert.ok(/^Đã thuộc \d+\/\d+$/.test(els['pm-overall-text'].textContent), 'overall text: ' + els['pm-overall-text'].textContent);
+  assert.ok(parseFloat(els['pm-ring-fg'].attrs['stroke-dashoffset']) < 100.53, 'ring shows non-zero progress: ' + els['pm-ring-fg'].attrs['stroke-dashoffset']);
   const pKnown = await win.SrsStore.get('dict_pimsleur_v1_en_ja');
   assert.strictEqual(pKnown.unlocked, 1, 'lesson unlocked by mark-known');
   assert.strictEqual(pKnown.items[concept].interval, 60, 'known item scheduled 60 days');
@@ -1258,11 +1263,13 @@ async function batchTests() {
     await win.Pimsleur.boot();
     els['pm-listen'].dispatch('click');
     await wait(5);
-    assert.strictEqual(els['pm-listen-toggle'].textContent, '⏸', 'playing shows the pause icon');
+    assert.strictEqual(els['pm-listen-toggle'].dataset.icon, 'pause', 'playing shows the pause icon');
+    assert.strictEqual(els['pm-listen-toggle'].attrs['aria-label'], 'Tạm dừng', 'pause label');
     els['pm-listen-toggle'].dispatch('click');
-    assert.strictEqual(els['pm-listen-toggle'].textContent, '▶', 'paused shows the play icon');
+    assert.strictEqual(els['pm-listen-toggle'].dataset.icon, 'play', 'paused shows the play icon');
+    assert.strictEqual(els['pm-listen-toggle'].attrs['aria-label'], 'Phát', 'play label');
     els['pm-listen-toggle'].dispatch('click');
-    assert.strictEqual(els['pm-listen-toggle'].textContent, '⏸', 'resumed shows the pause icon');
+    assert.strictEqual(els['pm-listen-toggle'].dataset.icon, 'pause', 'resumed shows the pause icon');
     const deck = () => els['pm-listen-word'].textContent + '|' + els['pm-listen-meaning'].textContent;
     const firstDeck = deck();
     const queueLen = win.Pimsleur.session().queue.length;
@@ -1285,23 +1292,30 @@ async function batchTests() {
     console.log('OK  block next/prev swaps the sitting; single next/prev unchanged');
   }
 
-  // Icon-only controls: the markup shows glyphs and keeps words in aria-labels.
+  // Icon-only controls: inline SVG symbols, words kept in aria-labels.
   {
     const html = fs.readFileSync(path.join(WWW, 'index.html'), 'utf8');
     const iconChecks = [
-      ['pm-listen-toggle', 'Phát', '▶'],
-      ['pm-listen-prev', 'Câu trước', '⏮'],
-      ['pm-listen-next', 'Câu sau', '⏭'],
-      ['pm-listen-block-prev', 'Bài trước', '⏮⏮'],
-      ['pm-listen-block-next', 'Bài sau', '⏭⏭'],
-      ['pm-continue', 'Câu tiếp', '→'],
-      ['pm-right', 'Nói được', '✓'],
+      ['pm-listen-toggle', 'Phát', 'play'],
+      ['pm-listen-prev', 'Câu trước', 'prev'],
+      ['pm-listen-next', 'Câu sau', 'next'],
+      ['pm-listen-block-prev', 'Bài trước', 'block-prev'],
+      ['pm-listen-block-next', 'Bài sau', 'block-next'],
+      ['pm-continue', 'Câu tiếp', 'arrow'],
+      ['pm-reveal', 'Xem đáp án', 'eye'],
+      ['pm-right', 'Nói được', 'check'],
+      ['pm-wrong', 'Chưa được', 'x'],
+      ['pm-hard', 'Gần đúng', 'approx'],
     ];
     for (const [id, label, icon] of iconChecks) {
-      const re = new RegExp('id="' + id + '"[^>]*aria-label="' + label + '"\s*>\\s*' + icon + '\\s*<');
-      assert.ok(re.test(html), id + ' is the icon ' + icon + ' with the label in aria-label');
+      assert.ok(html.includes('id="i-' + icon + '"'), 'symbol i-' + icon + ' defined');
+      const from = html.indexOf('id="' + id + '"');
+      assert.ok(from > 0, id + ' exists');
+      const button = html.slice(from, html.indexOf('</button>', from));
+      assert.ok(button.includes('aria-label="' + label + '"'), id + ' keeps the words in aria-label');
+      assert.ok(button.includes('<use href="#i-' + icon + '"/>'), id + ' uses the SVG icon i-' + icon);
     }
-    console.log('OK  controls are icon-only with words in aria-labels');
+    console.log('OK  controls are SVG icons with words in aria-labels');
   }
 
   // The sleep deadline survives pause/play: resuming after it must not extend it.

@@ -245,6 +245,13 @@
   function later(fn, ms) { timers.push(setTimeout(fn, ms)); }
   function show(el, yes) { if (el) el.classList.toggle("hidden", !yes); }
   function text(el, s) { if (el) el.textContent = String(s == null ? "" : s); }
+  // Swap an icon button's SVG symbol (and mirror it in dataset for tests).
+  function setIcon(el, name) {
+    if (!el) return;
+    if (el.dataset) el.dataset.icon = name;
+    var use = el.querySelector ? el.querySelector("use") : null;
+    if (use) use.setAttribute("href", "#i-" + name);
+  }
   function width(el, pct) { if (el) el.style.width = Math.max(0, Math.min(100, pct)) + "%"; }
   // Long sentences get a smaller type size so they stay inside the reserved
   // layout area instead of resizing the card.
@@ -259,7 +266,7 @@
   function cacheEls() {
     var ids = ["pimsleur-screen", "pm-safety", "pm-safety-ok", "pm-sound",
       "pm-loading", "pm-error", "pm-retry", "pm-home", "pm-kicker", "pm-title",
-      "pm-progress-wrap", "pm-progress-bar", "pm-today", "pm-streak", "pm-start", "pm-listen",
+      "pm-progress-wrap", "pm-progress-bar", "pm-ring-fg", "pm-overall-text", "pm-today", "pm-streak", "pm-start", "pm-listen",
       "pm-known",
       "pm-settings", "pm-settings-open", "pm-settings-close", "pm-base", "pm-target",
       "pm-speed", "pm-batch", "pm-theme", "pm-mic-toggle", "pm-reset",
@@ -497,6 +504,13 @@
     text(els["pm-title"], dailyTarget() + " từ và câu hôm nay");
     text(els["pm-today"], "Hôm nay: " + Math.min(dailyTarget(), stats.done) + "/" + dailyTarget()
       + " · thuộc " + learnedCount() + "/" + poolTotal());
+    // Overall ring: learned items over the whole pool (dashoffset 0 = full).
+    var ring = els["pm-ring-fg"], overall = learnedCount(), pool = poolTotal();
+    if (ring && ring.setAttribute) {
+      var CIRC = 100.53; // 2 * pi * r, r = 16
+      ring.setAttribute("stroke-dashoffset", String(Math.round((1 - (pool ? overall / pool : 0)) * CIRC * 100) / 100));
+    }
+    text(els["pm-overall-text"], "Đã thuộc " + overall + "/" + pool);
     text(els["pm-streak"], "Chuỗi " + stats.streak + " ngày");
     width(els["pm-progress-bar"], Math.min(100, Math.round(stats.done / dailyTarget() * 100)));
     var resume = progress.resume && progress.resume.lessonIndex === n.lessonIndex ? progress.resume : null;
@@ -987,7 +1001,7 @@
     showListenLine("");
     if (els["pm-listen-toggle"]) {
       var playing = isListenPlaying();
-      els["pm-listen-toggle"].textContent = playing ? "⏸" : "▶";
+      setIcon(els["pm-listen-toggle"], playing ? "pause" : "play");
       if (els["pm-listen-toggle"].setAttribute) els["pm-listen-toggle"].setAttribute("aria-label", playing ? "Tạm dừng" : "Phát");
     }
   }
@@ -1304,7 +1318,7 @@
             setListenState(want); // idle -> paused is rejected (never started)
             if (els["pm-listen-toggle"]) {
               var playing = isListenPlaying();
-              els["pm-listen-toggle"].textContent = playing ? "⏸" : "▶";
+              setIcon(els["pm-listen-toggle"], playing ? "pause" : "play");
               if (els["pm-listen-toggle"].setAttribute) els["pm-listen-toggle"].setAttribute("aria-label", playing ? "Tạm dừng" : "Phát");
             }
           }
