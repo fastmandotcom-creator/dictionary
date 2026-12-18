@@ -205,6 +205,22 @@
     while (days[isoOf(d)]) { streak++; d.setDate(d.getDate() - 1); }
     return { done: done, streak: streak };
   }
+  // Overall progress over the whole dictionary, independent of today's
+  // sitting: which lesson block the learner is on and how many items have
+  // an SRS record at all ("thuộc").
+  function poolTotal() { return data && data.pool ? data.pool.length : 0; }
+  function totalLessons() { return Math.max(1, Math.ceil(poolTotal() / LESSON_SIZE)); }
+  function learnedCount() {
+    var n = 0;
+    Object.keys(progress.items || {}).forEach(function (id) {
+      if (data && data.byId && data.byId[id]) n++;
+    });
+    return n;
+  }
+  function overallLine(lessonIndex) {
+    return "bài " + (lessonIndex + 1) + "/" + totalLessons()
+      + " · thuộc " + learnedCount() + "/" + poolTotal();
+  }
   function levelOf(rank) {
     if (rank < 2000) return "A1";
     if (rank < 4000) return "A2";
@@ -479,7 +495,8 @@
     var span = n.lessonIndex + 1 + (n.lessonCount > 1 ? "–" + (n.lessonIndex + n.lessonCount) : "");
     text(els["pm-kicker"], "BÀI " + span + " · " + level);
     text(els["pm-title"], dailyTarget() + " từ và câu hôm nay");
-    text(els["pm-today"], "Hôm nay: " + Math.min(dailyTarget(), stats.done) + "/" + dailyTarget());
+    text(els["pm-today"], "Hôm nay: " + Math.min(dailyTarget(), stats.done) + "/" + dailyTarget()
+      + " · thuộc " + learnedCount() + "/" + poolTotal());
     text(els["pm-streak"], "Chuỗi " + stats.streak + " ngày");
     width(els["pm-progress-bar"], Math.min(100, Math.round(stats.done / dailyTarget() * 100)));
     var resume = progress.resume && progress.resume.lessonIndex === n.lessonIndex ? progress.resume : null;
@@ -667,7 +684,8 @@
     var isWord = session.stage === 0;
     setPhase(PHASE.CUE);
     text(els["pm-counter"], (session.pos + 1) + " / " + session.queue.length
-      + (q.retry ? " · nhắc lại" : q.review ? " · ôn lại" : ""));
+      + (q.retry ? " · nhắc lại" : q.review ? " · ôn lại" : "")
+      + " · " + overallLine(session.lessonIndex));
     fitText(els["pm-cue"], stageCue(q));
     fitText(els["pm-answer-text"], stageAnswer(q));
     text(els["pm-mic-note"], "");
@@ -964,10 +982,14 @@
     if (!list.length) return;
     var idx = listening.index % list.length;
     var it = list[idx].item;
-    text(els["pm-listen-counter"], (idx + 1) + " / " + list.length);
+    text(els["pm-listen-counter"], (idx + 1) + " / " + list.length + " · " + overallLine(listening.blockStart));
     fillListenDeck(it);
     showListenLine("");
-    if (els["pm-listen-toggle"]) els["pm-listen-toggle"].textContent = isListenPlaying() ? "Tạm dừng" : "Phát";
+    if (els["pm-listen-toggle"]) {
+      var playing = isListenPlaying();
+      els["pm-listen-toggle"].textContent = playing ? "⏸" : "▶";
+      if (els["pm-listen-toggle"].setAttribute) els["pm-listen-toggle"].setAttribute("aria-label", playing ? "Tạm dừng" : "Phát");
+    }
   }
   function openListen() {
     if (!data) return;
@@ -1276,12 +1298,14 @@
             text(els["pm-listen-meaning"], st.meaning);
           }
           if (st.stepText) showListenLine(st.stepText);
-          if (st.total) text(els["pm-listen-counter"], ((st.index || 0) + 1) + " / " + st.total);
+          if (st.total) text(els["pm-listen-counter"], ((st.index || 0) + 1) + " / " + st.total + " · " + overallLine(listening.blockStart));
           if (st.status) {
             var want = (st.status === "playing" || st.status === "loading") ? "playing" : "paused";
             setListenState(want); // idle -> paused is rejected (never started)
             if (els["pm-listen-toggle"]) {
-              els["pm-listen-toggle"].textContent = isListenPlaying() ? "Tạm dừng" : "Phát";
+              var playing = isListenPlaying();
+              els["pm-listen-toggle"].textContent = playing ? "⏸" : "▶";
+              if (els["pm-listen-toggle"].setAttribute) els["pm-listen-toggle"].setAttribute("aria-label", playing ? "Tạm dừng" : "Phát");
             }
           }
         });

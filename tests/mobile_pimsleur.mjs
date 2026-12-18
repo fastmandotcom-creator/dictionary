@@ -168,6 +168,8 @@ async function main() {
   assert.ok(!els['pm-grade'].classList.contains('hidden'), 'grade shown at sentence stage');
   els['pm-right'].dispatch('click');
   assert.ok(els['pm-counter'].textContent.startsWith('2 /'), 'advanced to item 2');
+  assert.ok(/^2 \/ \d+ · bài \d+\/\d+ · thuộc \d+\/\d+$/.test(els['pm-counter'].textContent),
+    'overall progress in the lesson counter: ' + els['pm-counter'].textContent);
   els['pm-settings-open'].dispatch('click');
   els['pm-settings-close'].dispatch('click');
   assert.ok(!els['pm-step'].classList.contains('hidden'), 'settings returns to the lesson');
@@ -660,7 +662,8 @@ async function batchTests() {
     native.handler({ status: 'playing', index: 1, total: 12 });
     assert.strictEqual(els['pm-listen-word'].textContent, second.we || second.s, 'deck follows the native index');
     assert.strictEqual(els['pm-listen-ex-target'].textContent, second.s, 'example follows too');
-    assert.strictEqual(els['pm-listen-counter'].textContent, '2 / 12', 'counter follows the native index');
+    assert.ok(/^2 \/ 12 · bài \d+\/\d+ · thuộc \d+\/\d+$/.test(els['pm-listen-counter'].textContent),
+      'counter follows the native index: ' + els['pm-listen-counter'].textContent);
     // A late state after the screen closed must not repaint it.
     els['pm-listen-close'].dispatch('click');
     native.handler({ status: 'playing', index: 5, total: 12 });
@@ -1255,6 +1258,11 @@ async function batchTests() {
     await win.Pimsleur.boot();
     els['pm-listen'].dispatch('click');
     await wait(5);
+    assert.strictEqual(els['pm-listen-toggle'].textContent, '⏸', 'playing shows the pause icon');
+    els['pm-listen-toggle'].dispatch('click');
+    assert.strictEqual(els['pm-listen-toggle'].textContent, '▶', 'paused shows the play icon');
+    els['pm-listen-toggle'].dispatch('click');
+    assert.strictEqual(els['pm-listen-toggle'].textContent, '⏸', 'resumed shows the pause icon');
     const deck = () => els['pm-listen-word'].textContent + '|' + els['pm-listen-meaning'].textContent;
     const firstDeck = deck();
     const queueLen = win.Pimsleur.session().queue.length;
@@ -1263,6 +1271,8 @@ async function batchTests() {
     assert.strictEqual(win.Pimsleur.listenIndex(), 0, 'block jump restarts at the sitting start');
     const nextDeck = deck();
     assert.notStrictEqual(nextDeck, firstDeck, 'block next shows the next sitting: ' + firstDeck + ' -> ' + nextDeck);
+    assert.ok(/ · bài \d+\/\d+ · thuộc \d+\/\d+$/.test(els['pm-listen-counter'].textContent),
+      'overall progress in the listening counter: ' + els['pm-listen-counter'].textContent);
     assert.strictEqual(win.Pimsleur.session().queue.length, queueLen, 'study session untouched');
     assert.strictEqual(win.Pimsleur.session().pos, posBefore, 'study position untouched');
     els['pm-listen-block-prev'].dispatch('click');
@@ -1273,6 +1283,25 @@ async function batchTests() {
     assert.strictEqual(win.Pimsleur.listenIndex(), 0, 'single prev still moves one item');
     els['pm-listen-close'].dispatch('click');
     console.log('OK  block next/prev swaps the sitting; single next/prev unchanged');
+  }
+
+  // Icon-only controls: the markup shows glyphs and keeps words in aria-labels.
+  {
+    const html = fs.readFileSync(path.join(WWW, 'index.html'), 'utf8');
+    const iconChecks = [
+      ['pm-listen-toggle', 'Phát', '▶'],
+      ['pm-listen-prev', 'Câu trước', '⏮'],
+      ['pm-listen-next', 'Câu sau', '⏭'],
+      ['pm-listen-block-prev', 'Bài trước', '⏮⏮'],
+      ['pm-listen-block-next', 'Bài sau', '⏭⏭'],
+      ['pm-continue', 'Câu tiếp', '→'],
+      ['pm-right', 'Nói được', '✓'],
+    ];
+    for (const [id, label, icon] of iconChecks) {
+      const re = new RegExp('id="' + id + '"[^>]*aria-label="' + label + '"\s*>\\s*' + icon + '\\s*<');
+      assert.ok(re.test(html), id + ' is the icon ' + icon + ' with the label in aria-label');
+    }
+    console.log('OK  controls are icon-only with words in aria-labels');
   }
 
   // The sleep deadline survives pause/play: resuming after it must not extend it.
@@ -1320,7 +1349,7 @@ async function batchTests() {
     const list = win.Pimsleur.session().queue;
     const deck = () => ({
       word: els['pm-listen-word'].textContent,
-      counter: els['pm-listen-counter'].textContent,
+      counter: (els['pm-listen-counter'].textContent || '').split(' · ')[0],
       index: list.findIndex((e) => (e.item.we || e.item.s) === els['pm-listen-word'].textContent),
     });
     assert.strictEqual(deck().counter, '1 / ' + total, 'starts on the first item');
