@@ -55,7 +55,7 @@ const IDS = [
   'pm-score-num', 'pm-next', 'pm-again', 'pm-home-btn',
   'pm-listen-screen', 'pm-listen-counter', 'pm-listen-close',
   'pm-listen-word', 'pm-listen-meaning', 'pm-listen-prev', 'pm-listen-toggle',
-  'pm-listen-next', 'pm-listen-speed', 'pm-listen-sleep',
+  'pm-listen-next', 'pm-listen-block-prev', 'pm-listen-block-next', 'pm-listen-speed', 'pm-listen-sleep',
   'pm-listen-ex-target', 'pm-listen-ex-base', 'pm-toast',
 ];
 
@@ -1244,6 +1244,35 @@ async function batchTests() {
     assert.strictEqual(native.stops, 1, 'native queue stopped on language switch');
     assert.strictEqual(win.Pimsleur.listenPhase(), 'idle', 'listening state reset');
     console.log('OK  language switch on the listening screen stops the native queue');
+  }
+
+  // Block next/prev swaps to the next/previous sitting immediately, no confirm.
+  {
+    const { win, els } = buildSandbox();
+    await wait(80);
+    for (let i = 0; i < 150 && els['pm-home'].classList.contains('hidden'); i++) await wait(20);
+    els['pm-safety-ok'].dispatch('click');
+    await win.Pimsleur.boot();
+    els['pm-listen'].dispatch('click');
+    await wait(5);
+    const deck = () => els['pm-listen-word'].textContent + '|' + els['pm-listen-meaning'].textContent;
+    const firstDeck = deck();
+    const queueLen = win.Pimsleur.session().queue.length;
+    const posBefore = win.Pimsleur.session().pos;
+    els['pm-listen-block-next'].dispatch('click');
+    assert.strictEqual(win.Pimsleur.listenIndex(), 0, 'block jump restarts at the sitting start');
+    const nextDeck = deck();
+    assert.notStrictEqual(nextDeck, firstDeck, 'block next shows the next sitting: ' + firstDeck + ' -> ' + nextDeck);
+    assert.strictEqual(win.Pimsleur.session().queue.length, queueLen, 'study session untouched');
+    assert.strictEqual(win.Pimsleur.session().pos, posBefore, 'study position untouched');
+    els['pm-listen-block-prev'].dispatch('click');
+    assert.strictEqual(deck(), firstDeck, 'block prev returns to the first sitting');
+    els['pm-listen-next'].dispatch('click');
+    assert.strictEqual(win.Pimsleur.listenIndex(), 1, 'single next still moves one item');
+    els['pm-listen-prev'].dispatch('click');
+    assert.strictEqual(win.Pimsleur.listenIndex(), 0, 'single prev still moves one item');
+    els['pm-listen-close'].dispatch('click');
+    console.log('OK  block next/prev swaps the sitting; single next/prev unchanged');
   }
 
   // The sleep deadline survives pause/play: resuming after it must not extend it.

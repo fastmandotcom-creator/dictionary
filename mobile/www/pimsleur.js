@@ -113,7 +113,8 @@
   // native queue owns playback, speed and the sleep deadline. Every write goes
   // through the helpers below, so the fields can never drift apart.
   var listening = {
-    state: "idle", index: 0, token: 0, nativeStarted: false, speed: 1, sleepAt: 0
+    state: "idle", index: 0, token: 0, nativeStarted: false, speed: 1, sleepAt: 0,
+    list: null, blockStart: 0
   };
   var LISTEN_FLOW = {
     idle:    { playing: 1 },
@@ -145,6 +146,8 @@
     listening.index = 0;
     listening.sleepAt = 0;
     listening.nativeStarted = false;
+    listening.list = null;
+    listening.blockStart = session ? session.lessonIndex : 0;
     listening.token++;
   }
 
@@ -252,6 +255,7 @@
       "pm-score-num", "pm-next", "pm-again", "pm-home-btn",
       "pm-listen-screen", "pm-listen-counter", "pm-listen-close",
       "pm-listen-word", "pm-listen-meaning", "pm-listen-prev", "pm-listen-toggle",
+      "pm-listen-block-prev", "pm-listen-block-next",
       "pm-listen-next", "pm-listen-speed", "pm-listen-sleep",
       "pm-listen-ex-target", "pm-listen-ex-base", "pm-toast"];
     for (var i = 0; i < ids.length; i++) els[ids[i]] = $(ids[i]);
@@ -911,7 +915,10 @@
   }
 
   // -------------------------------------------------------------- listening
-  function listenList() { return session && session.queue ? session.queue : []; }
+  function listenList() {
+    if (listening.list) return listening.list;
+    return session && session.queue ? session.queue : [];
+  }
   function nativeAudioAvailable() {
     return !!(window.TTS && window.TTS.audio && window.TTS.audio.available && window.TTS.audio.available());
   }
@@ -965,6 +972,8 @@
   function openListen() {
     if (!data) return;
     if (!session) buildSession(null);
+    listening.list = null;
+    listening.blockStart = session.lessonIndex;
     clearTimers();
     show(els["pm-home"], false);
     show(els["pm-step"], false);
@@ -1042,6 +1051,35 @@
   }
   function listenToggle() {
     if (isListenPlaying()) listenPause(); else listenPlay();
+  }
+  // A sitting is n lessons of 12 items. The block buttons jump a whole
+  // sitting at once (12 / 24 / ... / 120), immediately, with no confirmation:
+  // they swap the listening list for the next/previous sitting without
+  // touching the study session or its resume.
+  function listenJumpBlock(delta) {
+    if (!session || !data) return;
+    var step = Math.max(1, batchSize());
+    var target = Math.max(0, Math.min(listening.blockStart + delta * step, maxLessonStart()));
+    if (target === listening.blockStart) return;
+    listening.blockStart = target;
+    listening.list = lessonItems(target, step).map(function (it) { return { item: it, review: false }; });
+    listening.index = 0;
+    listening.token++; // a new list invalidates the old chain
+    renderListen();
+    if (listening.nativeStarted && nativeAudioAvailable()) {
+      var wasPlaying = isListenPlaying();
+      try { window.TTS.audio.stop(); } catch (e) {}
+      listening.nativeStarted = false;
+      if (wasPlaying) {
+        setListenState("paused"); // playing -> paused is legal; then restart the queue
+        listenPlay();
+      }
+      return;
+    }
+    if (isListenPlaying()) {
+      if (window.TTS && window.TTS.cancel) { try { window.TTS.cancel(); } catch (e) {} }
+      webListenStep();
+    }
   }
   function listenJump(delta) {
     var list = listenList();
@@ -1200,6 +1238,8 @@
     });
     click("pm-listen-toggle", listenToggle);
     click("pm-listen-prev", function () { listenJump(-1); });
+    click("pm-listen-block-prev", function () { listenJumpBlock(-1); });
+    click("pm-listen-block-next", function () { listenJumpBlock(1); });
     click("pm-listen-next", function () { listenJump(1); });
     if (els["pm-listen-speed"] && els["pm-listen-speed"].addEventListener) {
       els["pm-listen-speed"].addEventListener("change", function () {
@@ -1330,6 +1370,7 @@
     phase: function () { return session ? session.phase : null; },
     listenCanGo: listenCanGo,
     listenPhase: function () { return listening.state; },
+    listenIndex: function () { return listening.index; },
     settingsCanGo: settingsCanGo,
     settingsPhase: function () { return settingsState; },
     voiceLang: voiceLang,
