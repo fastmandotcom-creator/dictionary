@@ -53,6 +53,7 @@ const IDS = [
   'pm-step', 'pm-counter', 'pm-quit', 'pm-cue-wrap', 'pm-cue',
   'pm-silence', 'pm-count', 'pm-mic',
   'pm-mic-note', 'pm-mic-input', 'pm-reveal', 'pm-answer', 'pm-answer-text',
+  'pm-reads-secondary', 'pm-reads-primary', 'pm-read-order',
   'pm-continue', 'pm-grade', 'pm-right', 'pm-hard', 'pm-wrong', 'pm-skip',
   'pm-done', 'pm-done-title', 'pm-done-sub',
   'pm-score-num', 'pm-next', 'pm-again', 'pm-home-btn',
@@ -372,6 +373,38 @@ async function batchTests() {
   assert.deepStrictEqual(answerReads.map((c) => c.lang), [stdLang, expectedVariant, stdLang],
     'standard -> variant -> standard: ' + JSON.stringify(answerReads));
   console.log('OK  answer read 3x: standard, variant, standard (1.0 / 0.75 / 0.55)');
+
+  // Reading cadence is configurable: counts, order and speeds.
+  {
+    const { win: w2, els: e2 } = buildSandbox();
+    await wait(80);
+    for (let i = 0; i < 150 && e2['pm-home'].classList.contains('hidden'); i++) await wait(20);
+    w2.localStorage.setItem('dict_pimsleur_reads_secondary', '2');
+    w2.localStorage.setItem('dict_pimsleur_reads_primary', '2');
+    w2.localStorage.setItem('dict_pimsleur_read_order', 'primary_first');
+    await w2.Pimsleur.boot();
+    e2['pm-safety-ok'].dispatch('click');
+    e2['pm-start'].dispatch('click');
+    await wait(20);
+    const spoken2 = [];
+    w2.TTS.speak = (text, lang, opts) => {
+      spoken2.push({ text, lang, speed: opts && opts.speed });
+      return Promise.resolve({ ok: true });
+    };
+    const item2 = w2.Pimsleur.session().queue[0].item;
+    const before2 = spoken2.length;
+    e2['pm-reveal'].dispatch('click');
+    await wait(3000);
+    const block2 = spoken2.slice(before2);
+    const isPri = (c) => c.text === item2.wv;
+    const isSec = (c) => c.text === item2.we;
+    assert.strictEqual(block2.filter(isSec).length, 2, 'two answer reads: ' + JSON.stringify(block2));
+    assert.strictEqual(block2.filter(isPri).length, 2, 'two meaning reads: ' + JSON.stringify(block2));
+    assert.ok(block2.findIndex(isSec) > block2.map(isPri).lastIndexOf(true), 'primary reads come first');
+    assert.deepStrictEqual(block2.filter(isSec).map((c) => c.speed), [1, 0.75], 'two reads: normal then slow');
+    e2['pm-quit'].dispatch('click');
+    console.log('OK  reading cadence is configurable (counts, order, speeds)');
+  }
 }
 
   // markLessonKnown: unlocks n lessons, schedules 60 days, drops the resume.

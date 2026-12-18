@@ -175,6 +175,32 @@
     return isFinite(v) && v > 0 ? v : 1;
   }
   function micEnabled() { return prefGet("dict_pimsleur_mic", "1") !== "0"; }
+  // Reading cadence: how many times the answer (secondary) and the meaning
+  // (primary) are read in the answer block, and in which order. Values are
+  // clamped, so a bad stored pref can never break the loop.
+  function secondaryReads() {
+    var v = parseInt(prefGet("dict_pimsleur_reads_secondary", "3"), 10);
+    return isFinite(v) ? Math.max(1, Math.min(5, v)) : 3;
+  }
+  function primaryReads() {
+    var v = parseInt(prefGet("dict_pimsleur_reads_primary", "1"), 10);
+    return isFinite(v) ? Math.max(0, Math.min(2, v)) : 1;
+  }
+  function readOrder() {
+    return prefGet("dict_pimsleur_read_order", "secondary_first") === "primary_first"
+      ? "primary_first" : "secondary_first";
+  }
+  // Speed factors for n secondary reads: first normal, middle slow, last
+  // slower (two reads stay gentle: normal then slow).
+  function readSpeeds(n) {
+    var out = [];
+    for (var i = 0; i < n; i++) {
+      if (i === 0) out.push(1);
+      else if (i === n - 1) out.push(n === 2 ? 0.75 : 0.55);
+      else out.push(0.75);
+    }
+    return out;
+  }
   function langNative(code) {
     var name = code;
     var list = (data && data.langs) || [];
@@ -269,7 +295,7 @@
       "pm-progress-wrap", "pm-progress-bar", "pm-ring-fg", "pm-overall-text", "pm-today", "pm-streak", "pm-start", "pm-listen",
       "pm-known",
       "pm-settings", "pm-settings-open", "pm-settings-close", "pm-base", "pm-target",
-      "pm-speed", "pm-batch", "pm-theme", "pm-mic-toggle", "pm-reset",
+      "pm-speed", "pm-batch", "pm-reads-secondary", "pm-reads-primary", "pm-read-order", "pm-theme", "pm-mic-toggle", "pm-reset",
       "pm-step", "pm-counter", "pm-quit", "pm-cue-wrap", "pm-cue",
       "pm-silence", "pm-count", "pm-mic",
       "pm-mic-note", "pm-mic-input", "pm-reveal", "pm-answer", "pm-answer-text",
@@ -547,6 +573,9 @@
     if (els["pm-speed"]) els["pm-speed"].value = String(practiceSpeed());
     if (els["pm-theme"]) els["pm-theme"].value = prefGet("dict_pimsleur_theme", "auto");
     if (els["pm-mic-toggle"]) els["pm-mic-toggle"].checked = micEnabled();
+    if (els["pm-reads-secondary"]) els["pm-reads-secondary"].value = String(secondaryReads());
+    if (els["pm-reads-primary"]) els["pm-reads-primary"].value = String(primaryReads());
+    if (els["pm-read-order"]) els["pm-read-order"].value = readOrder();
   }
   var settingsReturn = null;
   var settingsWasPlaying = false;
@@ -748,29 +777,42 @@
     var q = current();
     if (!q) return;
     var spokenId = q.item.id, spokenStage = session.stage;
-    // Say the answer three times: normal, slow, slower. The first and last
-    // reads use the canonical voice so the learner always ends on the standard
-    // pronunciation; the middle read uses the item's world accent.
+    // Answer block: secondary (the answer) read n times at falling speeds,
+    // primary (the meaning) read m times, in the configured order. The first
+    // and last secondary reads use the canonical voice so the learner always
+    // ends on the standard pronunciation; middles use the world accent.
     function stillHere() {
       var c = current();
       return !!(session && session.phase === "answer" && c
         && c.item.id === spokenId && session.stage === spokenStage);
     }
+    var seq = [];
+    var secSpeeds = readSpeeds(secondaryReads());
     var standardLang = standardVoiceLang(targetLang());
-    function sayAgain(speed, lang, next) {
-      later(function () {
-        if (!stillHere()) return;
-        var c = current();
-        speak(stageAnswer(c), lang, speed).then(function (ok) {
-          if (ok && next) sayAgain(next.speed, next.lang, next.next);
-        });
-      }, 650);
+    var variantLang = voiceLang(q.item, targetLang());
+    for (var i = 0; i < secSpeeds.length; i++) {
+      seq.push({
+        side: "secondary",
+        speed: Math.max(0.5, practiceSpeed() * secSpeeds[i]),
+        lang: (i === 0 || i === secSpeeds.length - 1) ? standardLang : variantLang
+      });
     }
-    speak(stageAnswer(q), standardLang, practiceSpeed()).then(function (ok) {
-      if (!ok || !stillHere()) return;
-      sayAgain(Math.max(0.5, practiceSpeed() * 0.75), voiceLang(q.item, targetLang()),
-        { speed: Math.max(0.5, practiceSpeed() * 0.55), lang: standardLang, next: null });
-    });
+    var pri = [];
+    for (var k = 0; k < primaryReads(); k++) {
+      pri.push({ side: "primary", speed: practiceSpeed(), lang: baseLang() });
+    }
+    seq = readOrder() === "primary_first" ? pri.concat(seq) : seq.concat(pri);
+    function playAt(n) {
+      if (n >= seq.length || !stillHere()) return;
+      var step = seq[n], c = current();
+      if (!c) return;
+      var say = step.side === "primary" ? stageCue(c) : stageAnswer(c);
+      speak(say, step.lang, step.speed).then(function (ok) {
+        if (!ok || !stillHere()) return;
+        later(function () { playAt(n + 1); }, 650);
+      });
+    }
+    playAt(0);
     var isWord = session.stage === 0;
     show(els["pm-grade"], !isWord);
     show(els["pm-continue"], isWord);
@@ -1234,6 +1276,13 @@
       });
     }
     bindPref("pm-speed", "speed");
+    function bindReadPref(id, key) {
+      if (!els[id] || !els[id].addEventListener) return;
+      els[id].addEventListener("change", function () { prefSet(key, els[id].value); });
+    }
+    bindReadPref("pm-reads-secondary", "dict_pimsleur_reads_secondary");
+    bindReadPref("pm-reads-primary", "dict_pimsleur_reads_primary");
+    bindReadPref("pm-read-order", "dict_pimsleur_read_order");
     bindPref("pm-theme", "theme");
     bindPref("pm-mic-toggle", "mic", "change");
     function changeLang(which) {

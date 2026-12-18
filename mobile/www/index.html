@@ -885,6 +885,28 @@
             <option value="10">120 mục</option>
           </select>
         </label>
+        <label class="pm-row">Số lần đọc đáp án
+          <select id="pm-reads-secondary" aria-label="Số lần đọc đáp án">
+            <option value="1">1 lần</option>
+            <option value="2">2 lần</option>
+            <option value="3" selected>3 lần · chuẩn</option>
+            <option value="4">4 lần</option>
+            <option value="5">5 lần</option>
+          </select>
+        </label>
+        <label class="pm-row">Số lần đọc nghĩa
+          <select id="pm-reads-primary" aria-label="Số lần đọc nghĩa">
+            <option value="0">Không đọc</option>
+            <option value="1" selected>1 lần · chuẩn</option>
+            <option value="2">2 lần</option>
+          </select>
+        </label>
+        <label class="pm-row">Thứ tự đọc
+          <select id="pm-read-order" aria-label="Thứ tự đọc">
+            <option value="secondary_first" selected>Đáp án → nghĩa</option>
+            <option value="primary_first">Nghĩa → đáp án</option>
+          </select>
+        </label>
         <label class="pm-row">Giao diện
           <select id="pm-theme" aria-label="Giao diện">
             <option value="auto">Theo máy</option>
