@@ -52,7 +52,7 @@ const IDS = [
   'pm-mic-toggle', 'pm-reset', 'pm-retry',
   'pm-advanced', 'pm-advanced-toggle',
   'pm-voice-row', 'pm-voice', 'pm-voice-note', 'pm-voice-sys',
-  'pm-preset-default', 'pm-preset-pimsleur', 'pm-preset-understand', 'pm-preset-memorize', 'pm-preset-fast', 'pm-preset-contrast', 'pm-preset-meaning',
+  'pm-preset-default', 'pm-preset-pimsleur', 'pm-preset-understand', 'pm-preset-memorize', 'pm-preset-fast', 'pm-preset-contrast',
   'pm-gap-read', 'pm-gap-item', 'pm-seq-add', 'pm-preview-live', 'pm-preview-play', 'pm-read-defaults',
   'pm-step', 'pm-counter', 'pm-quit', 'pm-cue-wrap', 'pm-cue', 'pm-hint',
   'pm-silence', 'pm-count', 'pm-mic', 'pm-mic-label',
@@ -1472,8 +1472,7 @@ async function batchTests() {
     assert.strictEqual(saved.length, 1, 'one step stays');
     // A base-only sequence is allowed: "chỉ nghe nghĩa".
     assert.strictEqual(els['pm-preview-live'].textContent, 'Bạn sẽ nghe: VI');
-    assert.ok(els['pm-preset-meaning'].classList.contains('is-on'),
-      'a base-only plan matches the Chỉ nghĩa preset');
+    assert.strictEqual(saved[0].side, 'base', 'the last step can be a meaning');
     // The study screen tells the truth about a base-only plan.
     els['pm-settings-close'].dispatch('click');
     els['pm-start'].dispatch('click');
@@ -1575,6 +1574,31 @@ async function batchTests() {
       'word pair then example pair, same sequence: ' + JSON.stringify(spoken.slice(0, 4).map((c) => c.t)));
     els['pm-listen-close'].dispatch('click');
     console.log('OK  reading sequence applies to the example pair');
+  }
+
+  // Meaning-only plans skip the example entirely: it is target-language
+  // practice, not another meaning to repeat.
+  {
+    const { win, els } = buildSandbox();
+    await wait(80);
+    for (let i = 0; i < 150 && els['pm-home'].classList.contains('hidden'); i++) await wait(20);
+    win.localStorage.setItem('dict_pimsleur_seq', JSON.stringify([{ side: 'base', speed: 1 }]));
+    win.localStorage.setItem('dict_pimsleur_gap_read', '0');
+    win.localStorage.setItem('dict_pimsleur_gap_item', '5000');
+    await win.Pimsleur.boot();
+    els['pm-safety-ok'].dispatch('click');
+    const spoken = [];
+    win.TTS.speak = (t, l, o) => { spoken.push({ t, l }); return Promise.resolve({ ok: true }); };
+    win.TTS.cancel = () => {};
+    els['pm-listen'].dispatch('click');
+    await wait(150);
+    const item = win.Pimsleur.session().queue[0].item;
+    assert.strictEqual(spoken.length, 1,
+      'one read per item: ' + JSON.stringify(spoken.map((c) => c.t)));
+    assert.strictEqual(spoken[0].t, item.wv, 'the meaning is read');
+    assert.ok(!spoken.some((c) => c.t === item.s || c.t === item.h), 'the example is not read');
+    els['pm-listen-close'].dispatch('click');
+    console.log('OK  meaning-only sequence skips the example');
   }
 
   // The study screen says what to do, keeps the counter item-only, and only

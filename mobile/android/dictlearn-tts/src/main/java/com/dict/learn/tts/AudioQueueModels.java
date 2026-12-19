@@ -397,6 +397,8 @@ public final class AudioQueueModels {
         float speed = cfg.speed;
         boolean includePrimary = !PRESET_TARGET_ONLY.equals(preset);
         ReadingPlan plan = parseReadingPlan(cfg.readingPlan);
+        boolean planHasTarget = false;
+        for (ReadingStep st : plan.steps) if (st.target) planHasTarget = true;
 
         // 1) Core word <-> primary meaning
         appendPairSteps(
@@ -425,8 +427,9 @@ public final class AudioQueueModels {
         }
 
         // 2) Aligned bilingual example: one pass each, so it stays an example
-        // and does not double the length of every track.
-        if (!item.exTarget.isEmpty()) {
+        // and does not double the length of every track. A meaning-only plan
+        // skips it: the example is target-language practice, not a meaning.
+        if (!item.exTarget.isEmpty() && (plan.isEmpty() || planHasTarget)) {
             appendPairSteps(
                 out,
                 includePrimary ? item.exBase : "",

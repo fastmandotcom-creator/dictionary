@@ -79,9 +79,7 @@
       { side: "base", speed: 1.1 }, { side: "target", speed: 1.1 }] },
     { key: "contrast", label: "Đối chiếu A ↔ B", steps: [
       { side: "target", speed: 1 }, { side: "base", speed: 1 },
-      { side: "target", speed: 1 }, { side: "base", speed: 1 }] },
-    { key: "meaning", label: "Chỉ nghĩa", steps: [
-      { side: "base", speed: 1 }] }
+      { side: "target", speed: 1 }, { side: "base", speed: 1 }] }
   ];
   function voiceLang(item, lang) {
     var list = VOICE_VARIANTS[lang] || [];
@@ -300,10 +298,15 @@
       return out.length ? out : null;
     } catch (e) { return null; }
   }
+  function hasTarget(seq) {
+    for (var i = 0; i < seq.length; i++) if (seq[i].side === "target") return true;
+    return false;
+  }
   // One reading model for study, listening and the native queue. A saved
   // sequence wins; otherwise the pre-sequence settings are carried over.
-  // A base-only sequence is allowed on purpose: "chỉ nghe nghĩa" is a valid
-  // listening mode, and the queue simply has no target steps.
+  // A base-only sequence is allowed on purpose ("chỉ nghe nghĩa"); the
+  // example pair is skipped then, because the example is target-language
+  // practice, not another meaning to repeat.
   function readingSequence() {
     var seq = storedSequence() || legacySequence();
     return seq.slice(0, MAX_SEQ);
@@ -444,7 +447,7 @@
       "pm-speed", "pm-batch", "pm-theme", "pm-mic-toggle", "pm-reset",
       "pm-advanced", "pm-advanced-toggle",
       "pm-voice-row", "pm-voice", "pm-voice-note", "pm-voice-sys",
-      "pm-preset-default", "pm-preset-pimsleur", "pm-preset-understand", "pm-preset-memorize", "pm-preset-fast", "pm-preset-contrast", "pm-preset-meaning",
+      "pm-preset-default", "pm-preset-pimsleur", "pm-preset-understand", "pm-preset-memorize", "pm-preset-fast", "pm-preset-contrast",
       "pm-gap-read", "pm-gap-item", "pm-seq-add", "pm-preview-live", "pm-preview-play", "pm-read-defaults",
       "pm-step", "pm-counter", "pm-quit", "pm-cue-wrap", "pm-cue", "pm-hint",
       "pm-silence", "pm-count", "pm-mic", "pm-mic-label",
@@ -856,7 +859,8 @@
         };
       }).filter(Boolean);
     }
-    var plan = previewSteps(word, meaning).concat(previewSteps(item.s, item.h));
+    var plan = previewSteps(word, meaning);
+    if (hasTarget(readingSequence())) plan = plan.concat(previewSteps(item.s, item.h));
     (function run(i) {
       if (token !== previewToken || i >= plan.length) return;
       var st = plan[i];
@@ -1538,7 +1542,8 @@
       }).filter(Boolean);
     }
     var steps = planSteps(wordText, meaningText, "word", "meaning");
-    var exSteps = planSteps(it.s, it.h, "ex_target", "ex_base");
+    // No target read = meaning-only: the example is skipped entirely.
+    var exSteps = hasTarget(readingSequence()) ? planSteps(it.s, it.h, "ex_target", "ex_base") : [];
     if (exSteps.length) {
       exSteps[exSteps.length - 1].gap = ig; // breathe before the next item
       steps = steps.concat(exSteps);
