@@ -439,7 +439,7 @@ public final class AudioQueueModels {
                 order,
                 1,
                 1,
-                null,
+                plan,
                 plan.itemGapMs,
                 speed,
                 false,

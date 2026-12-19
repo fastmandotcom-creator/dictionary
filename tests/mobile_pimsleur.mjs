@@ -52,7 +52,7 @@ const IDS = [
   'pm-mic-toggle', 'pm-reset', 'pm-retry',
   'pm-advanced', 'pm-advanced-toggle',
   'pm-voice-row', 'pm-voice', 'pm-voice-note', 'pm-voice-sys',
-  'pm-preset-pimsleur', 'pm-preset-understand', 'pm-preset-memorize', 'pm-preset-fast', 'pm-preset-contrast',
+  'pm-preset-default', 'pm-preset-pimsleur', 'pm-preset-understand', 'pm-preset-memorize', 'pm-preset-fast', 'pm-preset-contrast', 'pm-preset-meaning',
   'pm-gap-read', 'pm-gap-item', 'pm-seq-add', 'pm-preview-live', 'pm-preview-play', 'pm-read-defaults',
   'pm-step', 'pm-counter', 'pm-quit', 'pm-cue-wrap', 'pm-cue', 'pm-hint',
   'pm-silence', 'pm-count', 'pm-mic', 'pm-mic-label',
@@ -1425,9 +1425,9 @@ async function batchTests() {
     for (let i = 0; i < 150 && els['pm-home'].classList.contains('hidden'); i++) await wait(20);
     els['pm-settings-open'].dispatch('click');
     els['pm-advanced-toggle'].dispatch('click');
-    // Default = Pimsleur preset, shown as the exact sequence.
+    // Default = the app's 3-read method, shown as the exact sequence.
     assert.strictEqual(els['pm-preview-live'].textContent, 'Bạn sẽ nghe: EN → EN → EN → VI');
-    assert.ok(els['pm-preset-pimsleur'].classList.contains('is-on'), 'Pimsleur preset is active');
+    assert.ok(els['pm-preset-default'].classList.contains('is-on'), 'the 3-read preset is active');
     assert.ok(!els['pm-seq-3'].classList.contains('hidden'), 'four steps shown');
     assert.ok(els['pm-seq-4'].classList.contains('hidden'), 'unused rows hidden');
     assert.strictEqual(els['pm-seq-0-lang'].textContent, 'EN');
@@ -1435,35 +1435,55 @@ async function batchTests() {
     assert.strictEqual(els['pm-seq-0-speed'].value, '1');
     assert.strictEqual(els['pm-seq-1-speed'].value, '0.75');
     assert.strictEqual(els['pm-seq-3-speed'].value, '1');
+    // The reference presets map to the same sequences as the screenshots.
+    els['pm-preset-pimsleur'].dispatch('click');
+    assert.strictEqual(els['pm-preview-live'].textContent, 'Bạn sẽ nghe: VI → EN', 'Pimsleur như ảnh');
+    els['pm-preset-understand'].dispatch('click');
+    assert.strictEqual(els['pm-preview-live'].textContent, 'Bạn sẽ nghe: EN → EN → VI → EN', 'Hiểu như ảnh');
+    els['pm-preset-memorize'].dispatch('click');
+    assert.strictEqual(els['pm-preview-live'].textContent, 'Bạn sẽ nghe: EN → EN → EN → VI → EN → EN', 'Ghi nhớ như ảnh');
+    els['pm-preset-fast'].dispatch('click');
+    assert.strictEqual(els['pm-preview-live'].textContent, 'Bạn sẽ nghe: EN → EN → VI → EN', 'Nghe nhanh như ảnh');
+    assert.strictEqual(els['pm-seq-0-speed'].value, '1.1', 'Nghe nhanh giữ tốc độ 1.1');
     // A preset replaces the sequence and updates the summary immediately.
     els['pm-preset-contrast'].dispatch('click');
-    assert.strictEqual(els['pm-preview-live'].textContent, 'Bạn sẽ nghe: VI → EN → VI → EN');
+    assert.strictEqual(els['pm-preview-live'].textContent, 'Bạn sẽ nghe: EN → VI → EN → VI');
     assert.ok(els['pm-preset-contrast'].classList.contains('is-on'));
-    assert.ok(!els['pm-preset-pimsleur'].classList.contains('is-on'), 'only one preset is active');
+    assert.ok(!els['pm-preset-default'].classList.contains('is-on'), 'only one preset is active');
     // Editing one row: language, speed, reorder, delete, add.
     els['pm-seq-0-lang'].dispatch('click');
-    assert.strictEqual(els['pm-preview-live'].textContent, 'Bạn sẽ nghe: EN → EN → VI → EN', 'row language toggles');
+    assert.strictEqual(els['pm-preview-live'].textContent, 'Bạn sẽ nghe: VI → VI → EN → VI', 'row language toggles');
     els['pm-seq-1-speed'].value = '1.1';
     els['pm-seq-1-speed'].dispatch('change');
     els['pm-seq-0-right'].dispatch('click');
     assert.strictEqual(JSON.parse(win.localStorage.getItem('dict_pimsleur_seq'))[0].speed, 1.1,
       'reorder moved the 1.1 step to the front');
     els['pm-seq-3-del'].dispatch('click');
-    assert.strictEqual(els['pm-preview-live'].textContent, 'Bạn sẽ nghe: EN → EN → VI', 'delete removes one step');
+    assert.strictEqual(els['pm-preview-live'].textContent, 'Bạn sẽ nghe: VI → VI → EN', 'delete removes one step');
     els['pm-seq-add'].dispatch('click');
-    assert.strictEqual(els['pm-preview-live'].textContent, 'Bạn sẽ nghe: EN → EN → VI → EN', 'add appends a step');
-    // The last target read can never be deleted: check the stored sequence
-    // after every delete, while it is still possible to catch an empty one.
+    assert.strictEqual(els['pm-preview-live'].textContent, 'Bạn sẽ nghe: VI → VI → EN → VI', 'add appends a step');
+    // Deleting stops at the last remaining step: the sequence is never empty.
     for (let k = 0; k < 8; k++) {
       els['pm-seq-0-del'].dispatch('click');
       const kept = JSON.parse(win.localStorage.getItem('dict_pimsleur_seq'));
-      assert.ok(kept.some((s) => s.side === 'target'), 'a target read survives every delete');
+      assert.ok(kept.length >= 1, 'the sequence is never empty');
     }
     const saved = JSON.parse(win.localStorage.getItem('dict_pimsleur_seq'));
-    assert.strictEqual(saved.filter((s) => s.side === 'target').length, 1, 'at least one target read stays');
-    // Reset restores Pimsleur and the default gaps.
+    assert.strictEqual(saved.length, 1, 'one step stays');
+    // A base-only sequence is allowed: "chỉ nghe nghĩa".
+    assert.strictEqual(els['pm-preview-live'].textContent, 'Bạn sẽ nghe: VI');
+    assert.ok(els['pm-preset-meaning'].classList.contains('is-on'),
+      'a base-only plan matches the Chỉ nghĩa preset');
+    // The study screen tells the truth about a base-only plan.
+    els['pm-settings-close'].dispatch('click');
+    els['pm-start'].dispatch('click');
+    await wait(20);
+    assert.strictEqual(els['pm-hint'].textContent, 'Nghe và hiểu nghĩa');
+    els['pm-quit'].dispatch('click');
+    // Reset restores the app default and the default gaps.
     els['pm-read-defaults'].dispatch('click');
     assert.strictEqual(els['pm-preview-live'].textContent, 'Bạn sẽ nghe: EN → EN → EN → VI');
+    assert.ok(els['pm-preset-default'].classList.contains('is-on'), 'reset returns to the 3-read preset');
     assert.strictEqual(els['pm-gap-read'].value, '800');
     assert.strictEqual(els['pm-gap-item'].value, '1400');
     // One speed preference: both views stay in sync.
@@ -1531,6 +1551,30 @@ async function batchTests() {
       'meaning row highlighted first');
     els['pm-listen-close'].dispatch('click');
     console.log('OK  reading order applies to listening');
+  }
+
+  // The reading sequence applies to the example pair too, not just the word.
+  {
+    const { win, els } = buildSandbox();
+    await wait(80);
+    for (let i = 0; i < 150 && els['pm-home'].classList.contains('hidden'); i++) await wait(20);
+    win.localStorage.setItem('dict_pimsleur_seq', JSON.stringify([
+      { side: 'target', speed: 1 }, { side: 'base', speed: 1 }
+    ]));
+    win.localStorage.setItem('dict_pimsleur_gap_read', '0');
+    win.localStorage.setItem('dict_pimsleur_gap_item', '0');
+    await win.Pimsleur.boot();
+    els['pm-safety-ok'].dispatch('click');
+    const spoken = [];
+    win.TTS.speak = (t, l, o) => { spoken.push({ t, l }); return Promise.resolve({ ok: true }); };
+    win.TTS.cancel = () => {};
+    els['pm-listen'].dispatch('click');
+    await wait(150);
+    const item = win.Pimsleur.session().queue[0].item;
+    assert.deepStrictEqual(spoken.slice(0, 4).map((c) => c.t), [item.we, item.wv, item.s, item.h],
+      'word pair then example pair, same sequence: ' + JSON.stringify(spoken.slice(0, 4).map((c) => c.t)));
+    els['pm-listen-close'].dispatch('click');
+    console.log('OK  reading sequence applies to the example pair');
   }
 
   // The study screen says what to do, keeps the counter item-only, and only

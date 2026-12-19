@@ -826,6 +826,7 @@
     .pm-seq-lang { min-width: 3rem; border-radius: 0.6rem; border: 1px solid var(--line);
       background: var(--accent-soft); color: var(--text); font-weight: 800; font-size: 0.85rem;
       padding: 0.45rem 0.5rem; }
+    .pm-seq-lang.is-base { background: var(--warn); color: var(--warn-fg); border-color: var(--warn-fg); }
     .pm-seq-row select { flex: 1; min-width: 0; background: var(--bg); border: 1px solid var(--line);
       color: var(--text); border-radius: 0.6rem; padding: 0.4rem 0.5rem; font: inherit; }
     .pm-seq-ctl { background: transparent; color: var(--sub); border: 0; padding: 0.35rem; }
@@ -963,11 +964,13 @@
         <div id="pm-advanced" class="hidden">
           <div class="pm-seq-title">Nhịp đọc</div>
           <div class="pm-presets">
-            <button id="pm-preset-pimsleur" class="pm-preset is-on" type="button" aria-pressed="true">Pimsleur</button>
+            <button id="pm-preset-default" class="pm-preset is-on" type="button" aria-pressed="true">Nhắc 3 lần</button>
+            <button id="pm-preset-pimsleur" class="pm-preset" type="button" aria-pressed="false">Pimsleur</button>
             <button id="pm-preset-understand" class="pm-preset" type="button" aria-pressed="false">Hiểu</button>
             <button id="pm-preset-memorize" class="pm-preset" type="button" aria-pressed="false">Ghi nhớ</button>
             <button id="pm-preset-fast" class="pm-preset" type="button" aria-pressed="false">Nghe nhanh</button>
             <button id="pm-preset-contrast" class="pm-preset" type="button" aria-pressed="false">Đối chiếu A ↔ B</button>
+            <button id="pm-preset-meaning" class="pm-preset" type="button" aria-pressed="false">Chỉ nghĩa</button>
           </div>
           <div class="pm-gaps">
             <label>Nghỉ giữa các lần đọc (ms)
@@ -1094,7 +1097,7 @@
           <button id="pm-seq-add" class="pm-seq-add" type="button">+ Thêm bước</button>
           <div class="pm-preview">
             <div id="pm-preview-live" class="pm-preview-live"></div>
-            <p class="pm-preview-note">Lần đọc đầu và cuối của mỗi ngôn ngữ đích dùng giọng chuẩn · áp dụng ngay cho cả Học và Nghe.</p>
+            <p class="pm-preview-note">Áp dụng cho cả từ và câu ví dụ · lần đọc đầu và cuối dùng giọng chuẩn · áp dụng ngay cho Học và Nghe.</p>
             <button id="pm-preview-play" class="pm-secondary pm-preview-play" type="button" aria-label="Nghe thử nhịp đọc"><svg class="pm-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-play"/></svg> Nghe thử</button>
           </div>
           <button id="pm-read-defaults" class="pm-link" type="button">Về mặc định</button>

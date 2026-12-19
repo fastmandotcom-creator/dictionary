@@ -62,18 +62,26 @@
   // named sequences; the editor is the same list.
   var MAX_SEQ = 8;
   var SEQ_PRESETS = [
-    { key: "pimsleur", label: "Pimsleur", steps: [
+    { key: "default", label: "Nhắc 3 lần", steps: [
       { side: "target", speed: 1 }, { side: "target", speed: 0.75 },
       { side: "target", speed: 0.55 }, { side: "base", speed: 1 }] },
+    { key: "pimsleur", label: "Pimsleur", steps: [
+      { side: "base", speed: 1 }, { side: "target", speed: 1 }] },
     { key: "understand", label: "Hiểu", steps: [
-      { side: "base", speed: 1 }, { side: "target", speed: 1 }, { side: "target", speed: 0.75 }] },
+      { side: "target", speed: 1 }, { side: "target", speed: 0.75 },
+      { side: "base", speed: 1 }, { side: "target", speed: 1 }] },
     { key: "memorize", label: "Ghi nhớ", steps: [
-      { side: "target", speed: 1 }, { side: "base", speed: 1 }, { side: "target", speed: 0.75 }] },
+      { side: "target", speed: 1 }, { side: "target", speed: 0.75 },
+      { side: "target", speed: 1 }, { side: "base", speed: 1 },
+      { side: "target", speed: 1 }, { side: "target", speed: 0.75 }] },
     { key: "fast", label: "Nghe nhanh", steps: [
-      { side: "target", speed: 1 }, { side: "base", speed: 1 }] },
+      { side: "target", speed: 1.1 }, { side: "target", speed: 1 },
+      { side: "base", speed: 1.1 }, { side: "target", speed: 1.1 }] },
     { key: "contrast", label: "Đối chiếu A ↔ B", steps: [
-      { side: "base", speed: 1 }, { side: "target", speed: 1 },
-      { side: "base", speed: 1 }, { side: "target", speed: 1 }] }
+      { side: "target", speed: 1 }, { side: "base", speed: 1 },
+      { side: "target", speed: 1 }, { side: "base", speed: 1 }] },
+    { key: "meaning", label: "Chỉ nghĩa", steps: [
+      { side: "base", speed: 1 }] }
   ];
   function voiceLang(item, lang) {
     var list = VOICE_VARIANTS[lang] || [];
@@ -292,16 +300,12 @@
       return out.length ? out : null;
     } catch (e) { return null; }
   }
-  function hasTarget(seq) {
-    for (var i = 0; i < seq.length; i++) if (seq[i].side === "target") return true;
-    return false;
-  }
   // One reading model for study, listening and the native queue. A saved
-  // sequence wins; otherwise the pre-sequence settings are carried over. A
-  // sequence without the target read is repaired instead of trusted.
+  // sequence wins; otherwise the pre-sequence settings are carried over.
+  // A base-only sequence is allowed on purpose: "chỉ nghe nghĩa" is a valid
+  // listening mode, and the queue simply has no target steps.
   function readingSequence() {
     var seq = storedSequence() || legacySequence();
-    if (!hasTarget(seq)) seq = seq.concat([{ side: "target", speed: 1 }]);
     return seq.slice(0, MAX_SEQ);
   }
   function saveSequence(seq) {
@@ -440,7 +444,7 @@
       "pm-speed", "pm-batch", "pm-theme", "pm-mic-toggle", "pm-reset",
       "pm-advanced", "pm-advanced-toggle",
       "pm-voice-row", "pm-voice", "pm-voice-note", "pm-voice-sys",
-      "pm-preset-pimsleur", "pm-preset-understand", "pm-preset-memorize", "pm-preset-fast", "pm-preset-contrast",
+      "pm-preset-default", "pm-preset-pimsleur", "pm-preset-understand", "pm-preset-memorize", "pm-preset-fast", "pm-preset-contrast", "pm-preset-meaning",
       "pm-gap-read", "pm-gap-item", "pm-seq-add", "pm-preview-live", "pm-preview-play", "pm-read-defaults",
       "pm-step", "pm-counter", "pm-quit", "pm-cue-wrap", "pm-cue", "pm-hint",
       "pm-silence", "pm-count", "pm-mic", "pm-mic-label",
@@ -766,10 +770,9 @@
   }
   function seqRow(i, part) { return "pm-seq-" + i + (part ? "-" + part : ""); }
   function canDeleteStep(seq, idx) {
-    if (seq.length <= 1) return false;
-    if (seq[idx].side !== "target") return true;
-    for (var j = 0; j < seq.length; j++) if (j !== idx && seq[j].side === "target") return true;
-    return false;
+    // Any step can go while more than one remains. A base-only sequence is
+    // allowed; an empty one is not.
+    return !!seq[idx] && seq.length > 1;
   }
   function syncPreview() {
     var seq = readingSequence();
@@ -791,8 +794,10 @@
       var step = seq[i];
       show(els[seqRow(i)], !!step);
       if (!step) continue;
-      text(els[seqRow(i, "lang")], step.side === "target"
+      var langBtn = els[seqRow(i, "lang")];
+      text(langBtn, step.side === "target"
         ? String(targetLang()).toUpperCase() : String(baseLang()).toUpperCase());
+      if (langBtn && langBtn.classList) langBtn.classList.toggle("is-base", step.side === "base");
       if (els[seqRow(i, "speed")]) els[seqRow(i, "speed")].value = String(step.speed);
       if (els[seqRow(i, "left")]) els[seqRow(i, "left")].disabled = i === 0;
       if (els[seqRow(i, "right")]) els[seqRow(i, "right")].disabled = i === seq.length - 1;
@@ -839,14 +844,23 @@
     var token = previewToken;
     var word = item.we || item.s, meaning = item.wv || item.h;
     var std = standardVoiceLang(targetLang()), variant = voiceLang(item, targetLang());
-    var plan = seqWithVoices(readingSequence());
+    function previewSteps(targetText, primaryText) {
+      return seqWithVoices(readingSequence()).map(function (st) {
+        if (st.side === "base") {
+          return primaryText ? { t: primaryText, l: baseLang(), sp: practiceSpeed() } : null;
+        }
+        return {
+          t: targetText,
+          l: st.voice === "standard" ? std : variant,
+          sp: Math.max(0.5, practiceSpeed() * st.speed)
+        };
+      }).filter(Boolean);
+    }
+    var plan = previewSteps(word, meaning).concat(previewSteps(item.s, item.h));
     (function run(i) {
       if (token !== previewToken || i >= plan.length) return;
       var st = plan[i];
-      var t = st.side === "base" ? meaning : word;
-      var l = st.side === "base" ? baseLang() : (st.voice === "standard" ? std : variant);
-      var sp = st.side === "base" ? practiceSpeed() : Math.max(0.5, practiceSpeed() * st.speed);
-      speak(t, l, sp).then(function () { later(function () { run(i + 1); }, 350); });
+      speak(st.t, st.l, st.sp).then(function () { later(function () { run(i + 1); }, 350); });
     })(0);
   }
   function resetReadDefaults() {
@@ -1019,7 +1033,11 @@
     setPhase(PHASE.CUE);
     text(els["pm-counter"], "Mục " + (session.pos + 1) + "/" + session.queue.length
       + (q.retry ? " · nhắc lại" : q.review ? " · ôn lại" : ""));
-    text(els["pm-hint"], isWord ? "Nghe và nhắc lại từ" : "Nghe và nhắc lại câu");
+    var seqNow = readingSequence(), hasTargetStep = false;
+    for (var si = 0; si < seqNow.length; si++) if (seqNow[si].side === "target") hasTargetStep = true;
+    text(els["pm-hint"], isWord
+      ? (hasTargetStep ? "Nghe và nhắc lại từ" : "Nghe và hiểu nghĩa")
+      : (hasTargetStep ? "Nghe và nhắc lại câu" : "Nghe và hiểu nghĩa câu"));
     fitText(els["pm-cue"], stageCue(q));
     fitText(els["pm-answer-text"], stageAnswer(q));
     text(els["pm-mic-note"], "");
@@ -1500,30 +1518,33 @@
     var wordText = it.we || it.s;
     var meaningText = it.wv || it.h;
     var rg = readGap(), ig = itemGap();
-    var steps = seqWithVoices(readingSequence()).map(function (st) {
-      if (st.side === "base") {
-        return { t: meaningText, l: baseLang(), sp: null, gap: rg, role: "meaning", note: "Nghe nghĩa…" };
-      }
-      return {
-        t: wordText,
-        l: st.voice === "standard" ? stdlang : vlang,
-        sp: Math.max(0.5, speed * st.speed),
-        gap: rg,
-        role: st.speed >= 1 ? "word" : "repeat",
-        note: st.speed >= 1 ? "Nghe ngoại ngữ…" : st.speed >= 0.75 ? "Nhắc lại chậm…" : "Nghe chậm hơn nữa…"
-      };
-    });
-    // One pass of the example, ordered like the pair.
-    var exBase = it.h ? { t: it.h, l: baseLang(), sp: null, gap: 900, role: "ex_base", note: "Nghe nghĩa câu…" } : null;
-    var exTarget = { t: it.s, l: stdlang, sp: speed, gap: 900, role: "ex_target", note: "Nghe câu ví dụ…" };
-    if (readOrder() === "primary_first") {
-      if (exBase) steps.push(exBase);
-      steps.push(exTarget);
-    } else {
-      steps.push(exTarget);
-      if (exBase) steps.push(exBase);
+    // The same sequence is applied to the word pair and to the example pair,
+    // so a base-only sequence really means "only the meanings".
+    function planSteps(targetText, primaryText, targetRole, primaryRole) {
+      return seqWithVoices(readingSequence()).map(function (st) {
+        if (st.side === "base") {
+          return primaryText
+            ? { t: primaryText, l: baseLang(), sp: null, gap: rg, role: primaryRole, note: "Nghe nghĩa…" }
+            : null;
+        }
+        return {
+          t: targetText,
+          l: st.voice === "standard" ? stdlang : vlang,
+          sp: Math.max(0.5, speed * st.speed),
+          gap: rg,
+          role: targetRole,
+          note: st.speed >= 1 ? "Nghe ngoại ngữ…" : st.speed >= 0.75 ? "Nhắc lại chậm…" : "Nghe chậm hơn nữa…"
+        };
+      }).filter(Boolean);
     }
-    if (steps.length) steps[steps.length - 1].gap = ig; // breathe before the next item
+    var steps = planSteps(wordText, meaningText, "word", "meaning");
+    var exSteps = planSteps(it.s, it.h, "ex_target", "ex_base");
+    if (exSteps.length) {
+      exSteps[exSteps.length - 1].gap = ig; // breathe before the next item
+      steps = steps.concat(exSteps);
+    } else if (steps.length) {
+      steps[steps.length - 1].gap = ig;
+    }
     (function run(i) {
       if (!isListenPlaying() || !listenIsCurrent(token)) return;
       if (listening.sleepAt && Date.now() >= listening.sleepAt) {
@@ -1615,7 +1636,6 @@
         var seq = readingSequence().slice();
         if (!seq[idx]) return;
         seq[idx].side = seq[idx].side === "target" ? "base" : "target";
-        if (!hasTarget(seq)) seq[idx].side = "target"; // never lose the target read
         applySeq(seq);
       });
       var sp = els[seqRow(idx, "speed")];

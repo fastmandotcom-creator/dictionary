@@ -213,13 +213,20 @@ public class DictTTSPluginUnitTest {
         List<UtteranceStep> steps = AudioQueueModels.buildSteps(track, cfg);
         List<String> roles = new java.util.ArrayList<>();
         for (UtteranceStep s : steps) roles.add(s.role);
-        assertEquals(java.util.Arrays.asList("meaning", "word", "repeat", "ex_base", "ex_target"), roles);
+        // The plan is applied to the word pair and to the example pair.
+        assertEquals(
+            java.util.Arrays.asList("meaning", "word", "repeat", "ex_base", "ex_target", "ex_target"),
+            roles
+        );
         assertEquals(700L, steps.get(0).pauseAfterMs);
         assertEquals(700L, steps.get(1).pauseAfterMs);
         assertEquals(700L, steps.get(2).pauseAfterMs);
-        assertEquals(1300L, steps.get(4).pauseAfterMs);
+        assertEquals(700L, steps.get(3).pauseAfterMs);
+        assertEquals(700L, steps.get(4).pauseAfterMs);
+        assertEquals(1300L, steps.get(5).pauseAfterMs);
         assertEquals(0f, steps.get(1).speed, 0f);
         assertEquals(0.5f, steps.get(2).speed, 0f);
+        assertEquals(0.5f, steps.get(5).speed, 0f);
         // Two target reads: first and last coincide, both canonical.
         assertEquals("en-US", steps.get(1).lang);
         assertEquals("en-US", steps.get(2).lang);
