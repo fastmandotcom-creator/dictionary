@@ -684,7 +684,7 @@ async function batchTests() {
       w.TTS.audio = {
         available: () => true,
         onState: (fn) => { native.handler = fn; },
-        startQueue: () => Promise.resolve({ ok: true }),
+        startQueue: (payload) => { native.payload = payload; return Promise.resolve({ ok: true }); },
         ensureNotificationPermission: () => {},
         pause: () => {}, resume: () => {}, stop: () => {}, seek: () => {}, updateConfig: () => {}
       };
@@ -695,6 +695,8 @@ async function batchTests() {
     els['pm-listen'].dispatch('click');
     await wait(10);
     assert.strictEqual(win.Pimsleur.listenPhase(), 'playing', 'native listening starts');
+    assert.strictEqual(native.payload.config.targetRepeat, 3, 'native repeat = configured answer reads');
+    assert.strictEqual(native.payload.config.finalPrimary, true, 'native closes with the meaning');
     assert.ok(native.handler, 'onState handler registered');
     const second = win.Pimsleur.session().queue[1].item;
     native.handler({ status: 'playing', index: 1, total: 12 });

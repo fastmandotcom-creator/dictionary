@@ -1095,7 +1095,8 @@
         tracks: list.map(trackOf),
         startIndex: listening.index,
         config: {
-          preset: "deep", order: "base_first", targetRepeat: 3,
+          preset: "deep", order: "base_first", targetRepeat: secondaryReads(),
+          finalPrimary: primaryReads() > 0,
           speed: listening.speed, repeatMode: "all", includeDrills: false,
           preferOffline: false
         },
@@ -1191,13 +1192,25 @@
     var speed = listening.speed;
     var vlang = voiceLang(it, targetLang());
     var stdlang = standardVoiceLang(targetLang());
-    var steps = [
-      { t: it.wv || it.h, l: baseLang(), sp: null, gap: 900, role: "meaning", note: "Nghe nghĩa…" },
-      { t: it.we || it.s, l: stdlang, sp: speed, gap: 600, role: "word", note: "Nghe ngoại ngữ…" },
-      { t: it.we || it.s, l: vlang, sp: Math.max(0.65, speed * 0.75), gap: 1000, role: "repeat", note: "Nhắc lại chậm…" },
-      { t: it.we || it.s, l: stdlang, sp: Math.max(0.5, speed * 0.55), gap: 1000, role: "repeat", note: "Nghe chậm hơn nữa…" },
-      { t: it.s, l: vlang, sp: speed, gap: 1400, role: "ex_target", note: "Nghe câu ví dụ…" }
-    ];
+    var wordText = it.we || it.s;
+    var meaningText = it.wv || it.h;
+    var readFactors = readSpeeds(secondaryReads());
+    var wordSteps = readFactors.map(function (f, i) {
+      return {
+        t: wordText,
+        l: (i === 0 || i === readFactors.length - 1) ? stdlang : vlang,
+        sp: Math.max(0.5, speed * f),
+        gap: i === readFactors.length - 1 ? 1000 : 800,
+        role: i === 0 ? "word" : "repeat",
+        note: i === 0 ? "Nghe ngoại ngữ…" : i === readFactors.length - 1 ? "Nghe chậm hơn nữa…" : "Nhắc lại chậm…"
+      };
+    });
+    var steps = [{ t: meaningText, l: baseLang(), sp: null, gap: 900, role: "meaning", note: "Nghe nghĩa…" }]
+      .concat(wordSteps);
+    for (var m = 0; m < primaryReads(); m++) {
+      steps.push({ t: meaningText, l: baseLang(), sp: null, gap: 900, role: "meaning", note: "Đọc lại nghĩa…" });
+    }
+    steps.push({ t: it.s, l: vlang, sp: speed, gap: 1400, role: "ex_target", note: "Nghe câu ví dụ…" });
     (function run(i) {
       if (!isListenPlaying() || !listenIsCurrent(token)) return;
       if (listening.sleepAt && Date.now() >= listening.sleepAt) {
@@ -1330,7 +1343,7 @@
       els["pm-listen-speed"].addEventListener("change", function () {
         readingSpeed();
         if (listening.nativeStarted && nativeAudioAvailable() && window.TTS.audio.updateConfig) {
-          try { window.TTS.audio.updateConfig({ speed: listening.speed }); } catch (e) {}
+          try { window.TTS.audio.updateConfig({ speed: listening.speed, targetRepeat: secondaryReads(), finalPrimary: primaryReads() > 0 }); } catch (e) {}
           return;
         }
         if (isListenPlaying()) {

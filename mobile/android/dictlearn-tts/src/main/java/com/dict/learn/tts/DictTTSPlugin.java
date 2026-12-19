@@ -405,7 +405,8 @@ public class DictTTSPlugin extends Plugin {
         String repeatMode = raw.has("repeatMode") ? raw.getString("repeatMode", fallback.repeatMode) : fallback.repeatMode;
         boolean includeDrills = raw.has("includeDrills") ? raw.optBoolean("includeDrills", fallback.includeDrills) : fallback.includeDrills;
         boolean preferOffline = raw.has("preferOffline") ? raw.optBoolean("preferOffline", fallback.preferOffline) : fallback.preferOffline;
-        return new AudioConfig(preset, order, targetRepeat, speed, repeatMode, includeDrills, preferOffline);
+        boolean finalPrimary = raw.has("finalPrimary") ? raw.optBoolean("finalPrimary", fallback.finalPrimary) : fallback.finalPrimary;
+        return new AudioConfig(preset, order, targetRepeat, speed, repeatMode, includeDrills, preferOffline, finalPrimary);
     }
 
     private JSObject snapshotToJS(AudioSnapshot s) {

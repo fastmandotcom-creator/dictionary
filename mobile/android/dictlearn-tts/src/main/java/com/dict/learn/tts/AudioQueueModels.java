@@ -177,6 +177,8 @@ public final class AudioQueueModels {
         public final String repeatMode;
         public final boolean includeDrills;
         public final boolean preferOffline;
+        /** Close the track with one more read of the primary meaning. */
+        public final boolean finalPrimary;
 
         public AudioConfig(
             String preset,
@@ -197,6 +199,19 @@ public final class AudioQueueModels {
             boolean includeDrills,
             boolean preferOffline
         ) {
+            this(preset, order, targetRepeat, speed, repeatMode, includeDrills, preferOffline, false);
+        }
+
+        public AudioConfig(
+            String preset,
+            String order,
+            int targetRepeat,
+            float speed,
+            String repeatMode,
+            boolean includeDrills,
+            boolean preferOffline,
+            boolean finalPrimary
+        ) {
             this.preset = normalizePreset(preset);
             this.order = normalizeOrder(order);
             this.targetRepeat = clampTargetRepeat(targetRepeat);
@@ -204,6 +219,7 @@ public final class AudioQueueModels {
             this.repeatMode = normalizeRepeatMode(repeatMode);
             this.includeDrills = includeDrills;
             this.preferOffline = preferOffline;
+            this.finalPrimary = finalPrimary;
         }
 
         public static AudioConfig defaults() {
@@ -351,6 +367,13 @@ public final class AudioQueueModels {
                     added++;
                 }
             }
+        }
+        // 4) Optional closing read of the primary meaning, so the item ends on
+        // what it means (passive listening cadence).
+        if (cfg.finalPrimary && !item.meaning.isEmpty()) {
+            out.add(new UtteranceStep(
+                "meaning", item.meaning, item.baseLang, scalePause(1100L, speed), item.exTarget, item.exBase
+            ));
         }
         return out;
     }

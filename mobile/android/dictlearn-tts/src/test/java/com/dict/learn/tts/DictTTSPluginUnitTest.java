@@ -132,6 +132,24 @@ public class DictTTSPluginUnitTest {
     }
 
     @Test
+    public void buildSteps_finalPrimary_closesWithMeaning() {
+        AudioTrackItem track = new AudioTrackItem(
+            "HELLO", "hello", "xin chào", "", "", "Hello there.", "Xin chào.",
+            "en", "vi", java.util.Collections.emptyList()
+        );
+        AudioConfig off = new AudioConfig("deep", "base_first", 2, 1.0f, "none", false, false, false);
+        List<UtteranceStep> none = AudioQueueModels.buildSteps(track, off);
+        assertEquals("ex_target", none.get(none.size() - 1).role);
+
+        AudioConfig on = new AudioConfig("deep", "base_first", 2, 1.0f, "none", false, false, true);
+        List<UtteranceStep> steps = AudioQueueModels.buildSteps(track, on);
+        UtteranceStep last = steps.get(steps.size() - 1);
+        assertEquals("meaning", last.role);
+        assertEquals("xin chào", last.text);
+        assertEquals("vi", last.lang);
+    }
+
+    @Test
     public void nativeLocale_keepsWorldAccentVariants() {
         assertEquals("en-GB", TtsSynthesizer.nativeLocale("en-GB"));
         assertEquals("en-AU", TtsSynthesizer.nativeLocale("en_au"));
