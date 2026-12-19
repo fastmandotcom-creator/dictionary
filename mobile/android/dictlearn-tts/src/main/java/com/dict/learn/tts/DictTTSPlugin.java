@@ -272,7 +272,8 @@ public class DictTTSPlugin extends Plugin {
     public void updateAudioConfig(PluginCall call) {
         AudioSnapshot cur = AudioLearningService.getLatestSnapshot();
         AudioConfig baseCfg = new AudioConfig(
-            cur.preset, cur.order, cur.targetRepeat, cur.speed, cur.repeatMode, cur.includeDrills, cur.preferOffline, cur.primaryRepeat
+            cur.preset, cur.order, cur.targetRepeat, cur.speed, cur.repeatMode, cur.includeDrills, cur.preferOffline,
+            cur.primaryRepeat, cur.readingPlan
         );
         JSObject raw = call.getData();
         AudioConfig nextCfg = parseConfig(raw, baseCfg);
@@ -409,7 +410,10 @@ public class DictTTSPlugin extends Plugin {
         if (raw.has("primaryRepeat")) {
             try { primaryRepeat = raw.getInt("primaryRepeat"); } catch (Throwable ignored) {}
         }
-        return new AudioConfig(preset, order, targetRepeat, speed, repeatMode, includeDrills, preferOffline, primaryRepeat);
+        String readingPlan = raw.has("readingPlan")
+            ? raw.getString("readingPlan", fallback.readingPlan)
+            : fallback.readingPlan;
+        return new AudioConfig(preset, order, targetRepeat, speed, repeatMode, includeDrills, preferOffline, primaryRepeat, readingPlan);
     }
 
     private JSObject snapshotToJS(AudioSnapshot s) {
@@ -432,6 +436,7 @@ public class DictTTSPlugin extends Plugin {
         o.put("order", s.order);
         o.put("targetRepeat", s.targetRepeat);
         o.put("primaryRepeat", s.primaryRepeat);
+        o.put("readingPlan", s.readingPlan);
         o.put("speed", s.speed);
         o.put("repeatMode", s.repeatMode);
         o.put("includeDrills", s.includeDrills);

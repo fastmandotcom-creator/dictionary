@@ -182,6 +182,60 @@ public class DictTTSPluginUnitTest {
     }
 
     @Test
+    public void readingPlan_parsesAndClamps() {
+        AudioQueueModels.ReadingPlan p = AudioQueueModels.parseReadingPlan("T:1,T:0.75,B:1;900;1500");
+        assertEquals(3, p.steps.size());
+        assertTrue(p.steps.get(0).target);
+        assertEquals(1f, p.steps.get(0).speed, 0f);
+        assertFalse(p.steps.get(2).target);
+        assertEquals(900L, p.readGapMs);
+        assertEquals(1500L, p.itemGapMs);
+
+        // Bad steps are skipped, values clamped, missing gaps default.
+        AudioQueueModels.ReadingPlan bad = AudioQueueModels.parseReadingPlan("X:1,T:9,B;nope");
+        assertEquals(1, bad.steps.size());
+        assertEquals(1.5f, bad.steps.get(0).speed, 0f);
+        assertEquals(800L, bad.readGapMs);
+        assertEquals(1400L, bad.itemGapMs);
+        assertTrue(AudioQueueModels.parseReadingPlan("").isEmpty());
+        assertTrue(AudioQueueModels.parseReadingPlan(null).isEmpty());
+    }
+
+    @Test
+    public void buildSteps_readingPlan_drivesOrderSpeedAndPauses() {
+        AudioTrackItem track = new AudioTrackItem(
+            "HELLO", "hello", "xin chào", "", "", "Hello there.", "Xin chào.",
+            "en-GB", "vi", "en-US", java.util.Collections.emptyList()
+        );
+        AudioConfig cfg = new AudioConfig(
+            "deep", "base_first", 2, 1.0f, "none", false, false, 1, "B:1,T:1,T:0.5;700;1300"
+        );
+        List<UtteranceStep> steps = AudioQueueModels.buildSteps(track, cfg);
+        List<String> roles = new java.util.ArrayList<>();
+        for (UtteranceStep s : steps) roles.add(s.role);
+        assertEquals(java.util.Arrays.asList("meaning", "word", "repeat", "ex_base", "ex_target"), roles);
+        assertEquals(700L, steps.get(0).pauseAfterMs);
+        assertEquals(700L, steps.get(1).pauseAfterMs);
+        assertEquals(700L, steps.get(2).pauseAfterMs);
+        assertEquals(1300L, steps.get(4).pauseAfterMs);
+        assertEquals(0f, steps.get(1).speed, 0f);
+        assertEquals(0.5f, steps.get(2).speed, 0f);
+        // Two target reads: first and last coincide, both canonical.
+        assertEquals("en-US", steps.get(1).lang);
+        assertEquals("en-US", steps.get(2).lang);
+
+        // Five target reads keep the canonical voice only at the ends.
+        AudioConfig five = new AudioConfig(
+            "deep", "target_first", 2, 1.0f, "none", false, false, 0, "T:1,T:0.75,T:0.5,T:0.75,T:1;500;900"
+        );
+        List<String> fiveLangs = new java.util.ArrayList<>();
+        for (UtteranceStep s : AudioQueueModels.buildSteps(track, five)) {
+            if ("word".equals(s.role) || "repeat".equals(s.role)) fiveLangs.add(s.lang);
+        }
+        assertEquals(java.util.Arrays.asList("en-US", "en-GB", "en-GB", "en-GB", "en-US"), fiveLangs);
+    }
+
+    @Test
     public void nativeLocale_keepsWorldAccentVariants() {
         assertEquals("en-GB", TtsSynthesizer.nativeLocale("en-GB"));
         assertEquals("en-AU", TtsSynthesizer.nativeLocale("en_au"));
@@ -366,6 +420,7 @@ public class DictTTSPluginUnitTest {
             "base_first",
             2,
             1,
+            "",
             1.0f,
             "none",
             false,

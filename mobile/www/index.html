@@ -809,10 +809,32 @@
       color: var(--text); border-radius: 99px; padding: 0.35rem 0.6rem; font: inherit; }
     .pm-voice-note { text-align: left; margin: 0.2rem 0 0; font-size: 0.8rem; }
     .pm-voice-sys { margin-top: 0.4rem; font-size: 0.8rem; }
+    .pm-seq-title { text-align: left; font-weight: 800; margin: 0.6rem 0 0.4rem; }
+    .pm-presets { display: flex; flex-wrap: wrap; gap: 0.35rem; justify-content: center;
+      margin-bottom: 0.8rem; }
+    .pm-preset { border: 1px solid var(--line); background: transparent; color: var(--text);
+      border-radius: 99px; padding: 0.35rem 0.7rem; font-size: 0.8rem; font-weight: 700; }
+    .pm-preset.is-on { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+    .pm-gaps { display: flex; flex-wrap: wrap; gap: 0.6rem 1rem; justify-content: center;
+      margin-bottom: 0.8rem; }
+    .pm-gaps label { display: inline-flex; align-items: center; gap: 0.4rem;
+      color: var(--sub); font-size: 0.8rem; }
+    .pm-gaps input { width: 5.2rem; background: var(--bg); border: 1px solid var(--line);
+      color: var(--text); border-radius: 0.6rem; padding: 0.35rem 0.5rem; font: inherit; }
+    .pm-seq-list { display: flex; flex-direction: column; gap: 0.4rem; }
+    .pm-seq-row { display: flex; align-items: center; gap: 0.4rem; }
+    .pm-seq-lang { min-width: 3rem; border-radius: 0.6rem; border: 1px solid var(--line);
+      background: var(--accent-soft); color: var(--text); font-weight: 800; font-size: 0.85rem;
+      padding: 0.45rem 0.5rem; }
+    .pm-seq-row select { flex: 1; min-width: 0; background: var(--bg); border: 1px solid var(--line);
+      color: var(--text); border-radius: 0.6rem; padding: 0.4rem 0.5rem; font: inherit; }
+    .pm-seq-ctl { background: transparent; color: var(--sub); border: 0; padding: 0.35rem; }
+    .pm-seq-ctl:disabled { opacity: 0.3; }
+    .pm-seq-add { width: 100%; margin-top: 0.5rem; background: transparent; color: var(--accent);
+      border: 1px dashed var(--line); border-radius: 0.7rem; padding: 0.55rem; font-weight: 700; }
     .pm-preview { margin: 0.9rem 0 0.3rem; padding: 0.7rem 0.8rem;
       border: 1px solid var(--line); border-radius: 0.8rem; text-align: left; }
-    .pm-preview-line { font-size: 0.82rem; color: var(--text); line-height: 1.5; }
-    .pm-preview-line + .pm-preview-line { margin-top: 0.25rem; }
+    .pm-preview-live { font-weight: 700; font-size: 0.9rem; }
     .pm-preview-note { color: var(--sub); font-size: 0.76rem; margin: 0.45rem 0 0.6rem; }
     .pm-preview-play { width: 100%; min-height: 2.6rem; font-size: 0.9rem;
       display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem; }
@@ -939,28 +961,144 @@
           <svg class="pm-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-chevron"/></svg>
         </button>
         <div id="pm-advanced" class="hidden">
-          <label class="pm-row"><span id="pm-reads-secondary-label">Đáp án đọc mấy lần</span>
-            <select id="pm-reads-secondary" aria-label="Số lần đọc đáp án">
-              <option value="1">1 lần</option>
-              <option value="2">2 lần</option>
-              <option value="3" selected>3 lần · chuẩn</option>
-              <option value="4">4 lần</option>
-              <option value="5">5 lần</option>
-            </select>
-          </label>
-          <label class="pm-row"><span id="pm-reads-primary-label">Nghĩa đọc mấy lần</span>
-            <select id="pm-reads-primary" aria-label="Số lần đọc nghĩa">
-              <option value="0">Không đọc</option>
-              <option value="1" selected>1 lần · chuẩn</option>
-              <option value="2">2 lần</option>
-            </select>
-          </label>
-          <label class="pm-row">Đọc gì trước
-            <select id="pm-read-order" aria-label="Thứ tự đọc">
-              <option value="secondary_first" selected>Đáp án → nghĩa</option>
-              <option value="primary_first">Nghĩa → đáp án</option>
-            </select>
-          </label>
+          <div class="pm-seq-title">Nhịp đọc</div>
+          <div class="pm-presets">
+            <button id="pm-preset-pimsleur" class="pm-preset is-on" type="button" aria-pressed="true">Pimsleur</button>
+            <button id="pm-preset-understand" class="pm-preset" type="button" aria-pressed="false">Hiểu</button>
+            <button id="pm-preset-memorize" class="pm-preset" type="button" aria-pressed="false">Ghi nhớ</button>
+            <button id="pm-preset-fast" class="pm-preset" type="button" aria-pressed="false">Nghe nhanh</button>
+            <button id="pm-preset-contrast" class="pm-preset" type="button" aria-pressed="false">Đối chiếu A ↔ B</button>
+          </div>
+          <div class="pm-gaps">
+            <label>Nghỉ giữa các lần đọc (ms)
+              <input id="pm-gap-read" type="number" min="0" max="3000" step="50" inputmode="numeric">
+            </label>
+            <label>Nghỉ giữa các mục (ms)
+              <input id="pm-gap-item" type="number" min="0" max="5000" step="100" inputmode="numeric">
+            </label>
+          </div>
+          <div class="pm-seq-list">
+            <div id="pm-seq-0" class="pm-seq-row">
+              <button id="pm-seq-0-lang" class="pm-seq-lang" type="button" aria-label="Đổi ngôn ngữ bước 1">EN</button>
+              <select id="pm-seq-0-speed" aria-label="Tốc độ bước 1">
+              <option value="0.55">0.55×</option>
+              <option value="0.75">0.75×</option>
+              <option value="1" selected>1×</option>
+              <option value="1.1">1.1×</option>
+              <option value="1.25">1.25×</option>
+              <option value="1.5">1.5×</option>
+              </select>
+              <button id="pm-seq-0-left" class="pm-seq-ctl" type="button" aria-label="Đưa bước 1 sang trái"><svg class="pm-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-prev"/></svg></button>
+              <button id="pm-seq-0-right" class="pm-seq-ctl" type="button" aria-label="Đưa bước 1 sang phải"><svg class="pm-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-next"/></svg></button>
+              <button id="pm-seq-0-del" class="pm-seq-ctl" type="button" aria-label="Xoá bước 1"><svg class="pm-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-close"/></svg></button>
+            </div>
+            <div id="pm-seq-1" class="pm-seq-row">
+              <button id="pm-seq-1-lang" class="pm-seq-lang" type="button" aria-label="Đổi ngôn ngữ bước 2">EN</button>
+              <select id="pm-seq-1-speed" aria-label="Tốc độ bước 2">
+              <option value="0.55">0.55×</option>
+              <option value="0.75">0.75×</option>
+              <option value="1" selected>1×</option>
+              <option value="1.1">1.1×</option>
+              <option value="1.25">1.25×</option>
+              <option value="1.5">1.5×</option>
+              </select>
+              <button id="pm-seq-1-left" class="pm-seq-ctl" type="button" aria-label="Đưa bước 2 sang trái"><svg class="pm-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-prev"/></svg></button>
+              <button id="pm-seq-1-right" class="pm-seq-ctl" type="button" aria-label="Đưa bước 2 sang phải"><svg class="pm-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-next"/></svg></button>
+              <button id="pm-seq-1-del" class="pm-seq-ctl" type="button" aria-label="Xoá bước 2"><svg class="pm-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-close"/></svg></button>
+            </div>
+            <div id="pm-seq-2" class="pm-seq-row">
+              <button id="pm-seq-2-lang" class="pm-seq-lang" type="button" aria-label="Đổi ngôn ngữ bước 3">EN</button>
+              <select id="pm-seq-2-speed" aria-label="Tốc độ bước 3">
+              <option value="0.55">0.55×</option>
+              <option value="0.75">0.75×</option>
+              <option value="1" selected>1×</option>
+              <option value="1.1">1.1×</option>
+              <option value="1.25">1.25×</option>
+              <option value="1.5">1.5×</option>
+              </select>
+              <button id="pm-seq-2-left" class="pm-seq-ctl" type="button" aria-label="Đưa bước 3 sang trái"><svg class="pm-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-prev"/></svg></button>
+              <button id="pm-seq-2-right" class="pm-seq-ctl" type="button" aria-label="Đưa bước 3 sang phải"><svg class="pm-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-next"/></svg></button>
+              <button id="pm-seq-2-del" class="pm-seq-ctl" type="button" aria-label="Xoá bước 3"><svg class="pm-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-close"/></svg></button>
+            </div>
+            <div id="pm-seq-3" class="pm-seq-row">
+              <button id="pm-seq-3-lang" class="pm-seq-lang" type="button" aria-label="Đổi ngôn ngữ bước 4">EN</button>
+              <select id="pm-seq-3-speed" aria-label="Tốc độ bước 4">
+              <option value="0.55">0.55×</option>
+              <option value="0.75">0.75×</option>
+              <option value="1" selected>1×</option>
+              <option value="1.1">1.1×</option>
+              <option value="1.25">1.25×</option>
+              <option value="1.5">1.5×</option>
+              </select>
+              <button id="pm-seq-3-left" class="pm-seq-ctl" type="button" aria-label="Đưa bước 4 sang trái"><svg class="pm-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-prev"/></svg></button>
+              <button id="pm-seq-3-right" class="pm-seq-ctl" type="button" aria-label="Đưa bước 4 sang phải"><svg class="pm-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-next"/></svg></button>
+              <button id="pm-seq-3-del" class="pm-seq-ctl" type="button" aria-label="Xoá bước 4"><svg class="pm-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-close"/></svg></button>
+            </div>
+            <div id="pm-seq-4" class="pm-seq-row">
+              <button id="pm-seq-4-lang" class="pm-seq-lang" type="button" aria-label="Đổi ngôn ngữ bước 5">EN</button>
+              <select id="pm-seq-4-speed" aria-label="Tốc độ bước 5">
+              <option value="0.55">0.55×</option>
+              <option value="0.75">0.75×</option>
+              <option value="1" selected>1×</option>
+              <option value="1.1">1.1×</option>
+              <option value="1.25">1.25×</option>
+              <option value="1.5">1.5×</option>
+              </select>
+              <button id="pm-seq-4-left" class="pm-seq-ctl" type="button" aria-label="Đưa bước 5 sang trái"><svg class="pm-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-prev"/></svg></button>
+              <button id="pm-seq-4-right" class="pm-seq-ctl" type="button" aria-label="Đưa bước 5 sang phải"><svg class="pm-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-next"/></svg></button>
+              <button id="pm-seq-4-del" class="pm-seq-ctl" type="button" aria-label="Xoá bước 5"><svg class="pm-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-close"/></svg></button>
+            </div>
+            <div id="pm-seq-5" class="pm-seq-row">
+              <button id="pm-seq-5-lang" class="pm-seq-lang" type="button" aria-label="Đổi ngôn ngữ bước 6">EN</button>
+              <select id="pm-seq-5-speed" aria-label="Tốc độ bước 6">
+              <option value="0.55">0.55×</option>
+              <option value="0.75">0.75×</option>
+              <option value="1" selected>1×</option>
+              <option value="1.1">1.1×</option>
+              <option value="1.25">1.25×</option>
+              <option value="1.5">1.5×</option>
+              </select>
+              <button id="pm-seq-5-left" class="pm-seq-ctl" type="button" aria-label="Đưa bước 6 sang trái"><svg class="pm-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-prev"/></svg></button>
+              <button id="pm-seq-5-right" class="pm-seq-ctl" type="button" aria-label="Đưa bước 6 sang phải"><svg class="pm-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-next"/></svg></button>
+              <button id="pm-seq-5-del" class="pm-seq-ctl" type="button" aria-label="Xoá bước 6"><svg class="pm-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-close"/></svg></button>
+            </div>
+            <div id="pm-seq-6" class="pm-seq-row">
+              <button id="pm-seq-6-lang" class="pm-seq-lang" type="button" aria-label="Đổi ngôn ngữ bước 7">EN</button>
+              <select id="pm-seq-6-speed" aria-label="Tốc độ bước 7">
+              <option value="0.55">0.55×</option>
+              <option value="0.75">0.75×</option>
+              <option value="1" selected>1×</option>
+              <option value="1.1">1.1×</option>
+              <option value="1.25">1.25×</option>
+              <option value="1.5">1.5×</option>
+              </select>
+              <button id="pm-seq-6-left" class="pm-seq-ctl" type="button" aria-label="Đưa bước 7 sang trái"><svg class="pm-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-prev"/></svg></button>
+              <button id="pm-seq-6-right" class="pm-seq-ctl" type="button" aria-label="Đưa bước 7 sang phải"><svg class="pm-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-next"/></svg></button>
+              <button id="pm-seq-6-del" class="pm-seq-ctl" type="button" aria-label="Xoá bước 7"><svg class="pm-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-close"/></svg></button>
+            </div>
+            <div id="pm-seq-7" class="pm-seq-row">
+              <button id="pm-seq-7-lang" class="pm-seq-lang" type="button" aria-label="Đổi ngôn ngữ bước 8">EN</button>
+              <select id="pm-seq-7-speed" aria-label="Tốc độ bước 8">
+              <option value="0.55">0.55×</option>
+              <option value="0.75">0.75×</option>
+              <option value="1" selected>1×</option>
+              <option value="1.1">1.1×</option>
+              <option value="1.25">1.25×</option>
+              <option value="1.5">1.5×</option>
+              </select>
+              <button id="pm-seq-7-left" class="pm-seq-ctl" type="button" aria-label="Đưa bước 8 sang trái"><svg class="pm-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-prev"/></svg></button>
+              <button id="pm-seq-7-right" class="pm-seq-ctl" type="button" aria-label="Đưa bước 8 sang phải"><svg class="pm-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-next"/></svg></button>
+              <button id="pm-seq-7-del" class="pm-seq-ctl" type="button" aria-label="Xoá bước 8"><svg class="pm-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-close"/></svg></button>
+            </div>
+          </div>
+          <button id="pm-seq-add" class="pm-seq-add" type="button">+ Thêm bước</button>
+          <div class="pm-preview">
+            <div id="pm-preview-live" class="pm-preview-live"></div>
+            <p class="pm-preview-note">Lần đọc đầu và cuối của mỗi ngôn ngữ đích dùng giọng chuẩn · áp dụng ngay cho cả Học và Nghe.</p>
+            <button id="pm-preview-play" class="pm-secondary pm-preview-play" type="button" aria-label="Nghe thử nhịp đọc"><svg class="pm-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-play"/></svg> Nghe thử</button>
+          </div>
+          <button id="pm-read-defaults" class="pm-link" type="button">Về mặc định</button>
+          <div class="pm-section-label">Bài học</div>
           <label class="pm-row">Độ dài bài
             <select id="pm-batch" aria-label="Số mục mỗi bài" title="12 là mức chuẩn; tăng nếu bạn học nhanh">
               <option value="1">12 mục · chuẩn</option>
@@ -975,13 +1113,6 @@
               <option value="10">120 mục</option>
             </select>
           </label>
-          <div class="pm-preview">
-            <div id="pm-preview-study" class="pm-preview-line"></div>
-            <div id="pm-preview-listen" class="pm-preview-line"></div>
-            <p class="pm-preview-note">Lần đọc đầu và cuối dùng giọng chuẩn · áp dụng ngay cho cả Học và Nghe.</p>
-            <button id="pm-preview-play" class="pm-secondary pm-preview-play" type="button" aria-label="Nghe thử nhịp đọc"><svg class="pm-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-play"/></svg> Nghe thử</button>
-          </div>
-          <button id="pm-read-defaults" class="pm-link" type="button">Về mặc định</button>
         </div>
         <div class="pm-section-label">Khác</div>
         <label class="pm-row">Giao diện

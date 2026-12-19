@@ -83,6 +83,7 @@ public final class AudioLearningService extends Service {
         public final String order;
         public final int targetRepeat;
         public final int primaryRepeat;
+        public final String readingPlan;
         public final float speed;
         public final String repeatMode;
         public final boolean includeDrills;
@@ -97,7 +98,7 @@ public final class AudioLearningService extends Service {
             String status, int index, int total, String conceptId, String word, String meaning,
             String romaji, String ipa, String exTarget, String exBase,
             String stepRole, String stepText, String stepLang,
-            String preset, String order, int targetRepeat, int primaryRepeat, float speed, String repeatMode, boolean includeDrills, boolean preferOffline,
+            String preset, String order, int targetRepeat, int primaryRepeat, String readingPlan, float speed, String repeatMode, boolean includeDrills, boolean preferOffline,
             long sleepRemainingMs, int heardCount, long completedSeq, String lastCompletedConceptId, String error
         ) {
             this.status = status;
@@ -117,6 +118,7 @@ public final class AudioLearningService extends Service {
             this.order = order;
             this.targetRepeat = targetRepeat;
             this.primaryRepeat = primaryRepeat;
+            this.readingPlan = readingPlan == null ? "" : readingPlan;
             this.speed = speed;
             this.repeatMode = repeatMode;
             this.includeDrills = includeDrills;
@@ -153,7 +155,7 @@ public final class AudioLearningService extends Service {
     private static volatile AudioSnapshot lastSnapshot = new AudioSnapshot(
         STATE_IDLE, 0, 0, "", "", "", "", "", "", "", "", "", "", AudioConfig.defaults().preset,
         AudioConfig.defaults().order, AudioConfig.defaults().targetRepeat,
-        AudioConfig.defaults().primaryRepeat,
+        AudioConfig.defaults().primaryRepeat, AudioConfig.defaults().readingPlan,
         1.0f, AudioConfig.defaults().repeatMode, false, false, 0L, 0, 0L, "", ""
     );
 
@@ -1046,6 +1048,7 @@ public final class AudioLearningService extends Service {
                 config.order,
                 config.targetRepeat,
                 config.primaryRepeat,
+                config.readingPlan,
                 config.speed,
                 config.repeatMode,
                 config.includeDrills,

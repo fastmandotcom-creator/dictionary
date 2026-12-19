@@ -57,6 +57,24 @@
     ru: ["ru-RU"], ja: ["ja-JP"], ko: ["ko-KR"],
     zh: ["zh-CN", "zh-TW"], hi: ["hi-IN"], vi: ["vi-VN"]
   };
+  // The reading sequence: an ordered list of reads, each either the learned
+  // word (target) or its meaning (base), at a speed factor. Presets are just
+  // named sequences; the editor is the same list.
+  var MAX_SEQ = 8;
+  var SEQ_PRESETS = [
+    { key: "pimsleur", label: "Pimsleur", steps: [
+      { side: "target", speed: 1 }, { side: "target", speed: 0.75 },
+      { side: "target", speed: 0.55 }, { side: "base", speed: 1 }] },
+    { key: "understand", label: "Hiểu", steps: [
+      { side: "base", speed: 1 }, { side: "target", speed: 1 }, { side: "target", speed: 0.75 }] },
+    { key: "memorize", label: "Ghi nhớ", steps: [
+      { side: "target", speed: 1 }, { side: "base", speed: 1 }, { side: "target", speed: 0.75 }] },
+    { key: "fast", label: "Nghe nhanh", steps: [
+      { side: "target", speed: 1 }, { side: "base", speed: 1 }] },
+    { key: "contrast", label: "Đối chiếu A ↔ B", steps: [
+      { side: "base", speed: 1 }, { side: "target", speed: 1 },
+      { side: "base", speed: 1 }, { side: "target", speed: 1 }] }
+  ];
   function voiceLang(item, lang) {
     var list = VOICE_VARIANTS[lang] || [];
     if (list.length < 2) return lang;
@@ -236,19 +254,89 @@
   // The answer block of one item, shared by playback and the settings preview:
   // the target group and the meaning group in the configured order. Each
   // secondary read carries its speed factor and which voice to use.
-  function answerPlan() {
+  function clampFactor(v) {
+    v = parseFloat(v);
+    if (!isFinite(v)) return 1;
+    return Math.max(0.5, Math.min(1.5, v));
+  }
+  function readGap() {
+    var v = parseInt(prefGet("dict_pimsleur_gap_read", "800"), 10);
+    return isFinite(v) ? Math.max(0, Math.min(3000, v)) : 800;
+  }
+  function itemGap() {
+    var v = parseInt(prefGet("dict_pimsleur_gap_item", "1400"), 10);
+    return isFinite(v) ? Math.max(0, Math.min(5000, v)) : 1400;
+  }
+  // A sequence saved before sequences existed: carry the old counts/order over
+  // so an update never loses the learner's setting.
+  function legacySequence() {
     var plan = [];
     var factors = readSpeeds(secondaryReads());
-    for (var i = 0; i < factors.length; i++) {
-      plan.push({
-        side: "secondary",
-        speed: factors[i],
-        voice: (i === 0 || i === factors.length - 1) ? "standard" : "variant"
-      });
-    }
+    for (var i = 0; i < factors.length; i++) plan.push({ side: "target", speed: factors[i] });
     var pri = [];
-    for (var k = 0; k < primaryReads(); k++) pri.push({ side: "primary", speed: 1, voice: "standard" });
+    for (var k = 0; k < primaryReads(); k++) pri.push({ side: "base", speed: 1 });
     return readOrder() === "primary_first" ? pri.concat(plan) : plan.concat(pri);
+  }
+  function storedSequence() {
+    var raw = prefGet("dict_pimsleur_seq", "");
+    if (!raw) return null;
+    try {
+      var arr = JSON.parse(raw);
+      if (!arr || !arr.length) return null;
+      var out = [];
+      for (var i = 0; i < arr.length && i < MAX_SEQ; i++) {
+        var s = arr[i];
+        if (!s || (s.side !== "target" && s.side !== "base")) continue;
+        out.push({ side: s.side, speed: clampFactor(s.speed) });
+      }
+      return out.length ? out : null;
+    } catch (e) { return null; }
+  }
+  function hasTarget(seq) {
+    for (var i = 0; i < seq.length; i++) if (seq[i].side === "target") return true;
+    return false;
+  }
+  // One reading model for study, listening and the native queue. A saved
+  // sequence wins; otherwise the pre-sequence settings are carried over. A
+  // sequence without the target read is repaired instead of trusted.
+  function readingSequence() {
+    var seq = storedSequence() || legacySequence();
+    if (!hasTarget(seq)) seq = seq.concat([{ side: "target", speed: 1 }]);
+    return seq.slice(0, MAX_SEQ);
+  }
+  function saveSequence(seq) {
+    prefSet("dict_pimsleur_seq", JSON.stringify(seq.slice(0, MAX_SEQ)));
+  }
+  function sameSeq(a, b) {
+    if (!a || !b || a.length !== b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i].side !== b[i].side || Math.abs(a[i].speed - b[i].speed) > 1e-9) return false;
+    }
+    return true;
+  }
+  function presetKey(seq) {
+    for (var i = 0; i < SEQ_PRESETS.length; i++) {
+      if (sameSeq(seq, SEQ_PRESETS[i].steps)) return SEQ_PRESETS[i].key;
+    }
+    return "";
+  }
+  // The same sequence in the queue's compact form: steps;readGap;itemGap.
+  function readingPlanString() {
+    var seq = readingSequence();
+    var parts = seq.map(function (s) { return (s.side === "target" ? "T" : "B") + ":" + s.speed; });
+    return parts.join(",") + ";" + readGap() + ";" + itemGap();
+  }
+  // Annotate the sequence with the voice rule: among the target reads the
+  // first and last use the canonical voice, the middle ones the world accent.
+  function seqWithVoices(seq) {
+    var targets = 0, i;
+    for (i = 0; i < seq.length; i++) if (seq[i].side === "target") targets++;
+    var seen = 0;
+    return seq.map(function (s) {
+      if (s.side !== "target") return { side: "base", speed: s.speed, voice: "standard" };
+      var idx = seen++;
+      return { side: "target", speed: s.speed, voice: (idx === 0 || idx === targets - 1) ? "standard" : "variant" };
+    });
   }
   // The queue's order names: base_first reads the meaning first, target_first
   // the learned word first. One setting, the same meaning on both platforms.
@@ -349,11 +437,11 @@
       "pm-progress-wrap", "pm-progress-bar", "pm-ring-fg", "pm-overall-text", "pm-today", "pm-streak", "pm-start", "pm-listen",
       "pm-known",
       "pm-settings", "pm-settings-open", "pm-settings-close", "pm-base", "pm-target",
-      "pm-speed", "pm-batch", "pm-reads-secondary", "pm-reads-primary", "pm-read-order", "pm-theme", "pm-mic-toggle", "pm-reset",
+      "pm-speed", "pm-batch", "pm-theme", "pm-mic-toggle", "pm-reset",
       "pm-advanced", "pm-advanced-toggle",
       "pm-voice-row", "pm-voice", "pm-voice-note", "pm-voice-sys",
-      "pm-reads-secondary-label", "pm-reads-primary-label",
-      "pm-preview-study", "pm-preview-listen", "pm-preview-play", "pm-read-defaults",
+      "pm-preset-pimsleur", "pm-preset-understand", "pm-preset-memorize", "pm-preset-fast", "pm-preset-contrast",
+      "pm-gap-read", "pm-gap-item", "pm-seq-add", "pm-preview-live", "pm-preview-play", "pm-read-defaults",
       "pm-step", "pm-counter", "pm-quit", "pm-cue-wrap", "pm-cue", "pm-hint",
       "pm-silence", "pm-count", "pm-mic", "pm-mic-label",
       "pm-mic-note", "pm-mic-input", "pm-reveal", "pm-answer", "pm-answer-text",
@@ -365,6 +453,12 @@
       "pm-listen-block-prev", "pm-listen-block-next",
       "pm-listen-next", "pm-listen-speed", "pm-listen-sleep",
       "pm-listen-ex-target", "pm-listen-ex-base", "pm-toast"];
+    // The sequence editor has MAX_SEQ identical rows; keep their ids in one
+    // place so the markup, the cache and the tests cannot drift.
+    for (var s = 0; s < MAX_SEQ; s++) {
+      ids.push("pm-seq-" + s, "pm-seq-" + s + "-lang", "pm-seq-" + s + "-speed",
+        "pm-seq-" + s + "-left", "pm-seq-" + s + "-right", "pm-seq-" + s + "-del");
+    }
     for (var i = 0; i < ids.length; i++) els[ids[i]] = $(ids[i]);
   }
 
@@ -670,18 +764,49 @@
     show(els["pm-voice-note"], !!note);
     show(els["pm-voice-sys"], needSettings);
   }
-  function syncLangLabels() {
-    var t = langName(targetLang()), b = langName(baseLang());
-    text(els["pm-reads-secondary-label"], "Đáp án (" + t + ") đọc mấy lần");
-    text(els["pm-reads-primary-label"], "Nghĩa (" + b + ") đọc mấy lần");
+  function seqRow(i, part) { return "pm-seq-" + i + (part ? "-" + part : ""); }
+  function canDeleteStep(seq, idx) {
+    if (seq.length <= 1) return false;
+    if (seq[idx].side !== "target") return true;
+    for (var j = 0; j < seq.length; j++) if (j !== idx && seq[j].side === "target") return true;
+    return false;
   }
-  function speedWord(f) { return f >= 1 ? "thường" : f >= 0.75 ? "chậm" : "chậm hơn"; }
   function syncPreview() {
-    var parts = answerPlan().map(function (st) {
-      return st.side === "primary" ? "nghĩa" : "từ (" + speedWord(st.speed) + ")";
-    });
-    text(els["pm-preview-study"], "Học: " + parts.join(" → "));
-    text(els["pm-preview-listen"], "Nghe: " + parts.concat(["câu ví dụ"]).join(" → "));
+    var seq = readingSequence();
+    var t = String(targetLang()).toUpperCase(), b = String(baseLang()).toUpperCase();
+    text(els["pm-preview-live"], "Bạn sẽ nghe: " + seq.map(function (s) {
+      return s.side === "target" ? t : b;
+    }).join(" → "));
+  }
+  function syncSeqEditor() {
+    var seq = readingSequence(), key = presetKey(seq), i;
+    for (var p = 0; p < SEQ_PRESETS.length; p++) {
+      var btn = els["pm-preset-" + SEQ_PRESETS[p].key];
+      if (!btn || !btn.classList) continue;
+      var on = SEQ_PRESETS[p].key === key;
+      btn.classList.toggle("is-on", on);
+      if (btn.setAttribute) btn.setAttribute("aria-pressed", on ? "true" : "false");
+    }
+    for (i = 0; i < MAX_SEQ; i++) {
+      var step = seq[i];
+      show(els[seqRow(i)], !!step);
+      if (!step) continue;
+      text(els[seqRow(i, "lang")], step.side === "target"
+        ? String(targetLang()).toUpperCase() : String(baseLang()).toUpperCase());
+      if (els[seqRow(i, "speed")]) els[seqRow(i, "speed")].value = String(step.speed);
+      if (els[seqRow(i, "left")]) els[seqRow(i, "left")].disabled = i === 0;
+      if (els[seqRow(i, "right")]) els[seqRow(i, "right")].disabled = i === seq.length - 1;
+      if (els[seqRow(i, "del")]) els[seqRow(i, "del")].disabled = !canDeleteStep(seq, i);
+    }
+    if (els["pm-seq-add"]) els["pm-seq-add"].disabled = seq.length >= MAX_SEQ;
+    if (els["pm-gap-read"]) els["pm-gap-read"].value = String(readGap());
+    if (els["pm-gap-item"]) els["pm-gap-item"].value = String(itemGap());
+    syncPreview();
+  }
+  function applySeq(seq) {
+    saveSequence(seq);
+    syncSeqEditor();
+    pushListenConfig();
   }
   // One speed preference, two views (settings and listening).
   function syncSpeedViews() {
@@ -695,15 +820,11 @@
     syncSpeedViews();
     if (els["pm-theme"]) els["pm-theme"].value = prefGet("dict_pimsleur_theme", "auto");
     if (els["pm-mic-toggle"]) els["pm-mic-toggle"].checked = micEnabled();
-    if (els["pm-reads-secondary"]) els["pm-reads-secondary"].value = String(secondaryReads());
-    if (els["pm-reads-primary"]) els["pm-reads-primary"].value = String(primaryReads());
-    if (els["pm-read-order"]) els["pm-read-order"].value = readOrder();
     if (els["pm-batch"]) els["pm-batch"].value = String(batchSize());
     fillVoiceSelect(els["pm-voice"], targetLang());
     show(els["pm-voice-row"], (VOICE_VARIANTS[targetLang()] || []).length > 1);
     syncVoiceNote();
-    syncLangLabels();
-    syncPreview();
+    syncSeqEditor();
   }
   var previewToken = 0;
   function stopPreview() { previewToken++; }
@@ -718,22 +839,24 @@
     var token = previewToken;
     var word = item.we || item.s, meaning = item.wv || item.h;
     var std = standardVoiceLang(targetLang()), variant = voiceLang(item, targetLang());
-    var plan = answerPlan();
+    var plan = seqWithVoices(readingSequence());
     (function run(i) {
       if (token !== previewToken || i >= plan.length) return;
       var st = plan[i];
-      var t = st.side === "primary" ? meaning : word;
-      var l = st.side === "primary" ? baseLang() : (st.voice === "standard" ? std : variant);
-      var sp = st.side === "primary" ? practiceSpeed() : Math.max(0.5, practiceSpeed() * st.speed);
+      var t = st.side === "base" ? meaning : word;
+      var l = st.side === "base" ? baseLang() : (st.voice === "standard" ? std : variant);
+      var sp = st.side === "base" ? practiceSpeed() : Math.max(0.5, practiceSpeed() * st.speed);
       speak(t, l, sp).then(function () { later(function () { run(i + 1); }, 350); });
     })(0);
   }
   function resetReadDefaults() {
+    saveSequence(SEQ_PRESETS[0].steps.map(function (s) { return { side: s.side, speed: s.speed }; }));
     prefSet("dict_pimsleur_reads_secondary", "3");
     prefSet("dict_pimsleur_reads_primary", "1");
     prefSet("dict_pimsleur_read_order", "secondary_first");
-    prefSet("dict_pimsleur_batch", "1");
-    syncSettings();
+    prefSet("dict_pimsleur_gap_read", "800");
+    prefSet("dict_pimsleur_gap_item", "1400");
+    syncSeqEditor();
     pushListenConfig();
     toast("Đã về mặc định cách đọc.");
   }
@@ -957,11 +1080,11 @@
     }
     var standardLang = standardVoiceLang(targetLang());
     var variantLang = voiceLang(q.item, targetLang());
-    var seq = answerPlan().map(function (step) {
+    var seq = seqWithVoices(readingSequence()).map(function (step) {
       return {
-        side: step.side,
-        speed: step.side === "primary" ? practiceSpeed() : Math.max(0.5, practiceSpeed() * step.speed),
-        lang: step.side === "primary" ? baseLang() : (step.voice === "standard" ? standardLang : variantLang)
+        side: step.side === "base" ? "primary" : "secondary",
+        speed: step.side === "base" ? practiceSpeed() : Math.max(0.5, practiceSpeed() * step.speed),
+        lang: step.side === "base" ? baseLang() : (step.voice === "standard" ? standardLang : variantLang)
       };
     });
     function playAt(n) {
@@ -1184,7 +1307,8 @@
         speed: practiceSpeed(),
         order: nativeOrder(),
         targetRepeat: secondaryReads(),
-        primaryRepeat: primaryReads()
+        primaryRepeat: primaryReads(),
+        readingPlan: readingPlanString()
       });
     } catch (e) {}
   }
@@ -1277,7 +1401,7 @@
         startIndex: listening.index,
         config: {
           preset: "deep", order: nativeOrder(), targetRepeat: secondaryReads(),
-          primaryRepeat: primaryReads(),
+          primaryRepeat: primaryReads(), readingPlan: readingPlanString(),
           speed: listening.speed, repeatMode: "all", includeDrills: false,
           preferOffline: false
         },
@@ -1375,15 +1499,16 @@
     var stdlang = standardVoiceLang(targetLang());
     var wordText = it.we || it.s;
     var meaningText = it.wv || it.h;
-    var steps = answerPlan().map(function (st) {
-      if (st.side === "primary") {
-        return { t: meaningText, l: baseLang(), sp: null, gap: 900, role: "meaning", note: "Nghe nghĩa…" };
+    var rg = readGap(), ig = itemGap();
+    var steps = seqWithVoices(readingSequence()).map(function (st) {
+      if (st.side === "base") {
+        return { t: meaningText, l: baseLang(), sp: null, gap: rg, role: "meaning", note: "Nghe nghĩa…" };
       }
       return {
         t: wordText,
         l: st.voice === "standard" ? stdlang : vlang,
         sp: Math.max(0.5, speed * st.speed),
-        gap: 900,
+        gap: rg,
         role: st.speed >= 1 ? "word" : "repeat",
         note: st.speed >= 1 ? "Nghe ngoại ngữ…" : st.speed >= 0.75 ? "Nhắc lại chậm…" : "Nghe chậm hơn nữa…"
       };
@@ -1398,7 +1523,7 @@
       steps.push(exTarget);
       if (exBase) steps.push(exBase);
     }
-    if (steps.length) steps[steps.length - 1].gap = 1400; // breathe before the next item
+    if (steps.length) steps[steps.length - 1].gap = ig; // breathe before the next item
     (function run(i) {
       if (!isListenPlaying() || !listenIsCurrent(token)) return;
       if (listening.sleepAt && Date.now() >= listening.sleepAt) {
@@ -1485,17 +1610,65 @@
         pushListenConfig();
       });
     }
-    function bindReadPref(id, key) {
-      if (!els[id] || !els[id].addEventListener) return;
-      els[id].addEventListener("change", function () {
-        prefSet(key, els[id].value);
-        syncPreview();
-        pushListenConfig();
+    function bindSeqRow(idx) {
+      click(seqRow(idx, "lang"), function () {
+        var seq = readingSequence().slice();
+        if (!seq[idx]) return;
+        seq[idx].side = seq[idx].side === "target" ? "base" : "target";
+        if (!hasTarget(seq)) seq[idx].side = "target"; // never lose the target read
+        applySeq(seq);
+      });
+      var sp = els[seqRow(idx, "speed")];
+      if (sp && sp.addEventListener) {
+        sp.addEventListener("change", function () {
+          var seq = readingSequence().slice();
+          if (!seq[idx]) return;
+          seq[idx].speed = clampFactor(sp.value);
+          applySeq(seq);
+        });
+      }
+      click(seqRow(idx, "left"), function () {
+        var seq = readingSequence().slice();
+        if (idx <= 0 || !seq[idx]) return;
+        var tmp = seq[idx - 1]; seq[idx - 1] = seq[idx]; seq[idx] = tmp;
+        applySeq(seq);
+      });
+      click(seqRow(idx, "right"), function () {
+        var seq = readingSequence().slice();
+        if (!seq[idx] || idx >= seq.length - 1) return;
+        var tmp = seq[idx + 1]; seq[idx + 1] = seq[idx]; seq[idx] = tmp;
+        applySeq(seq);
+      });
+      click(seqRow(idx, "del"), function () {
+        var seq = readingSequence().slice();
+        if (!seq[idx] || !canDeleteStep(seq, idx)) return;
+        seq.splice(idx, 1);
+        applySeq(seq);
       });
     }
-    bindReadPref("pm-reads-secondary", "dict_pimsleur_reads_secondary");
-    bindReadPref("pm-reads-primary", "dict_pimsleur_reads_primary");
-    bindReadPref("pm-read-order", "dict_pimsleur_read_order");
+    for (var si = 0; si < MAX_SEQ; si++) bindSeqRow(si);
+    click("pm-seq-add", function () {
+      var seq = readingSequence().slice();
+      if (seq.length >= MAX_SEQ) return;
+      var last = seq[seq.length - 1];
+      seq.push({ side: last && last.side === "base" ? "target" : "base", speed: 1 });
+      applySeq(seq);
+    });
+    for (var pi = 0; pi < SEQ_PRESETS.length; pi++) {
+      (function (preset) {
+        click("pm-preset-" + preset.key, function () {
+          applySeq(preset.steps.map(function (s) { return { side: s.side, speed: s.speed }; }));
+        });
+      })(SEQ_PRESETS[pi]);
+    }
+    ["pm-gap-read", "pm-gap-item"].forEach(function (id) {
+      if (!els[id] || !els[id].addEventListener) return;
+      els[id].addEventListener("change", function () {
+        prefSet(id === "pm-gap-read" ? "dict_pimsleur_gap_read" : "dict_pimsleur_gap_item", els[id].value);
+        syncSeqEditor();
+        pushListenConfig();
+      });
+    });
     click("pm-read-defaults", resetReadDefaults);
     click("pm-preview-play", playPreview);
     click("pm-voice-sys", function () {

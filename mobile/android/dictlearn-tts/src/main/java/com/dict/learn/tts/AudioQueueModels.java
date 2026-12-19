@@ -184,6 +184,8 @@ public final class AudioQueueModels {
         public final boolean preferOffline;
         /** How many times the primary meaning is read per pair (0-2). */
         public final int primaryRepeat;
+        /** Ordered reads; empty = derive from order/targetRepeat/primaryRepeat. */
+        public final String readingPlan;
 
         public AudioConfig(
             String preset,
@@ -217,6 +219,20 @@ public final class AudioQueueModels {
             boolean preferOffline,
             int primaryRepeat
         ) {
+            this(preset, order, targetRepeat, speed, repeatMode, includeDrills, preferOffline, primaryRepeat, "");
+        }
+
+        public AudioConfig(
+            String preset,
+            String order,
+            int targetRepeat,
+            float speed,
+            String repeatMode,
+            boolean includeDrills,
+            boolean preferOffline,
+            int primaryRepeat,
+            String readingPlan
+        ) {
             this.preset = normalizePreset(preset);
             this.order = normalizeOrder(order);
             this.targetRepeat = clampTargetRepeat(targetRepeat);
@@ -225,6 +241,7 @@ public final class AudioQueueModels {
             this.includeDrills = includeDrills;
             this.preferOffline = preferOffline;
             this.primaryRepeat = clampPrimaryRepeat(primaryRepeat);
+            this.readingPlan = readingPlan == null ? "" : readingPlan.trim();
         }
 
         public static AudioConfig defaults() {
@@ -257,6 +274,75 @@ public final class AudioQueueModels {
         if (raw < 0) return 0;
         if (raw > MAX_PRIMARY_REPEAT) return MAX_PRIMARY_REPEAT;
         return raw;
+    }
+
+    public static final int MAX_PLAN_STEPS = 8;
+
+    /** One read in a reading plan: the learned word or its meaning, at a speed factor. */
+    public static final class ReadingStep {
+        public final boolean target;
+        public final float speed;
+
+        public ReadingStep(boolean target, float speed) {
+            this.target = target;
+            this.speed = clampSpeed(speed);
+        }
+    }
+
+    /** An ordered reading plan plus the pauses between reads and between items. */
+    public static final class ReadingPlan {
+        public final List<ReadingStep> steps;
+        public final long readGapMs;
+        public final long itemGapMs;
+
+        public ReadingPlan(List<ReadingStep> steps, long readGapMs, long itemGapMs) {
+            this.steps = steps == null ? new ArrayList<ReadingStep>() : steps;
+            this.readGapMs = Math.max(0L, Math.min(5000L, readGapMs));
+            this.itemGapMs = Math.max(0L, Math.min(8000L, itemGapMs));
+        }
+
+        public boolean isEmpty() { return steps.isEmpty(); }
+    }
+
+    /**
+     * Parse "T:1,T:0.75,B:1;800;1400": ordered reads (T = learned word,
+     * B = meaning), the pause between reads and the pause between items.
+     * Invalid steps are skipped and values clamped, so a bad string can never
+     * break playback.
+     */
+    public static ReadingPlan parseReadingPlan(String raw) {
+        List<ReadingStep> steps = new ArrayList<>();
+        long readGap = 800L, itemGap = 1400L;
+        String s = safeTrim(raw);
+        if (s.isEmpty()) return new ReadingPlan(steps, readGap, itemGap);
+        String[] parts = s.split(";", -1);
+        String[] toks = parts[0].split(",", -1);
+        for (String tok : toks) {
+            if (steps.size() >= MAX_PLAN_STEPS) break;
+            String[] kv = tok.split(":", -1);
+            if (kv.length != 2) continue;
+            String side = safeTrim(kv[0]).toUpperCase(Locale.US);
+            if (!"T".equals(side) && !"B".equals(side)) continue;
+            float sp;
+            try {
+                sp = Float.parseFloat(safeTrim(kv[1]));
+            } catch (Throwable e) {
+                continue;
+            }
+            if (Float.isNaN(sp) || Float.isInfinite(sp)) continue;
+            steps.add(new ReadingStep("T".equals(side), sp));
+        }
+        if (parts.length > 1) readGap = parseLongOr(parts[1], readGap);
+        if (parts.length > 2) itemGap = parseLongOr(parts[2], itemGap);
+        return new ReadingPlan(steps, readGap, itemGap);
+    }
+
+    private static long parseLongOr(String raw, long dflt) {
+        try {
+            return Long.parseLong(safeTrim(raw));
+        } catch (Throwable e) {
+            return dflt;
+        }
     }
 
     public static String normalizeRepeatMode(String raw) {
@@ -310,6 +396,7 @@ public final class AudioQueueModels {
         int primaryCount = cfg.primaryRepeat;
         float speed = cfg.speed;
         boolean includePrimary = !PRESET_TARGET_ONLY.equals(preset);
+        ReadingPlan plan = parseReadingPlan(cfg.readingPlan);
 
         // 1) Core word <-> primary meaning
         appendPairSteps(
@@ -324,6 +411,8 @@ public final class AudioQueueModels {
             order,
             repeatCount,
             primaryCount,
+            plan,
+            item.exTarget.isEmpty() ? plan.itemGapMs : 0L,
             speed,
             true,
             item.exTarget,
@@ -350,6 +439,8 @@ public final class AudioQueueModels {
                 order,
                 1,
                 1,
+                null,
+                plan.itemGapMs,
                 speed,
                 false,
                 item.exTarget,
@@ -376,6 +467,8 @@ public final class AudioQueueModels {
                         order,
                         repeatCount,
                         primaryCount,
+                        plan,
+                        0L,
                         speed,
                         false,
                         "💼 " + d.target,
@@ -401,6 +494,8 @@ public final class AudioQueueModels {
         String order,
         int repeatCount,
         int primaryCount,
+        ReadingPlan plan,
+        long endPauseMs,
         float speed,
         boolean isWordBlock,
         String pairTarget,
@@ -411,8 +506,32 @@ public final class AudioQueueModels {
         boolean hasPrimary = !primaryText.isEmpty() && !primaryText.equalsIgnoreCase(targetText);
         int repeats = Math.max(1, repeatCount);
         int primaries = hasPrimary ? clampPrimaryRepeat(primaryCount) : 0;
+
+        // An explicit plan wins: it is exactly what the settings preview shows.
+        if (plan != null && !plan.isEmpty()) {
+            int targets = 0;
+            for (ReadingStep st : plan.steps) if (st.target) targets++;
+            int seen = 0;
+            for (int i = 0; i < plan.steps.size(); i++) {
+                ReadingStep st = plan.steps.get(i);
+                long pause = i == plan.steps.size() - 1
+                    ? (endPauseMs > 0 ? endPauseMs : plan.readGapMs)
+                    : plan.readGapMs;
+                if (st.target) {
+                    String role = seen == 0 ? targetFirstRole : targetRepeatRole;
+                    float stepSpeed = st.speed == 1f ? 0f : clampSpeed(speed * st.speed);
+                    out.add(new UtteranceStep(role, targetText,
+                        passLang(seen, targets, targetLang, standardLang), pause, pairTarget, pairBase, stepSpeed));
+                    seen++;
+                } else if (hasPrimary) {
+                    out.add(new UtteranceStep(primaryRole, primaryText, primaryLang, pause, pairTarget, pairBase));
+                }
+            }
+            return;
+        }
+
         long repeatGap = scalePause(isWordBlock ? 750L : 700L, speed);
-        long blockEnd = scalePause(isWordBlock ? 1250L : 1100L, speed);
+        long blockEnd = endPauseMs > 0 ? endPauseMs : scalePause(isWordBlock ? 1250L : 1100L, speed);
         long afterPrimaryCue = scalePause(isWordBlock ? 650L : 550L, speed);
         long recallGap = scalePause(isWordBlock ? 1050L : 600L, speed);
         boolean primaryFirst = ORDER_BASE_FIRST.equals(order);

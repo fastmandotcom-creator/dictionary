@@ -52,12 +52,11 @@ const IDS = [
   'pm-mic-toggle', 'pm-reset', 'pm-retry',
   'pm-advanced', 'pm-advanced-toggle',
   'pm-voice-row', 'pm-voice', 'pm-voice-note', 'pm-voice-sys',
-  'pm-reads-secondary-label', 'pm-reads-primary-label',
-  'pm-preview-study', 'pm-preview-listen', 'pm-preview-play', 'pm-read-defaults',
+  'pm-preset-pimsleur', 'pm-preset-understand', 'pm-preset-memorize', 'pm-preset-fast', 'pm-preset-contrast',
+  'pm-gap-read', 'pm-gap-item', 'pm-seq-add', 'pm-preview-live', 'pm-preview-play', 'pm-read-defaults',
   'pm-step', 'pm-counter', 'pm-quit', 'pm-cue-wrap', 'pm-cue', 'pm-hint',
   'pm-silence', 'pm-count', 'pm-mic', 'pm-mic-label',
   'pm-mic-note', 'pm-mic-input', 'pm-reveal', 'pm-answer', 'pm-answer-text',
-  'pm-reads-secondary', 'pm-reads-primary', 'pm-read-order',
   'pm-continue', 'pm-grade', 'pm-grade-q', 'pm-right', 'pm-hard', 'pm-wrong', 'pm-skip',
   'pm-done', 'pm-done-title', 'pm-done-sub',
   'pm-score-num', 'pm-next', 'pm-again', 'pm-home-btn',
@@ -66,6 +65,11 @@ const IDS = [
   'pm-listen-next', 'pm-listen-block-prev', 'pm-listen-block-next', 'pm-listen-speed', 'pm-listen-sleep',
   'pm-listen-ex-target', 'pm-listen-ex-base', 'pm-toast',
 ];
+// The sequence editor rows share one naming scheme with the app.
+for (let i = 0; i < 8; i++) {
+  IDS.push('pm-seq-' + i, 'pm-seq-' + i + '-lang', 'pm-seq-' + i + '-speed',
+    'pm-seq-' + i + '-left', 'pm-seq-' + i + '-right', 'pm-seq-' + i + '-del');
+}
 
 function buildSandbox(afterLibs) {
   const els = {};
@@ -705,6 +709,8 @@ async function batchTests() {
     assert.strictEqual(native.payload.config.targetRepeat, 3, 'native repeat = configured answer reads');
     assert.strictEqual(native.payload.config.primaryRepeat, 1, 'native reads the meaning as configured');
     assert.strictEqual(native.payload.config.order, 'target_first', 'default order: answer first');
+    assert.strictEqual(native.payload.config.readingPlan, 'T:1,T:0.75,T:0.55,B:1;800;1400',
+      'native gets the exact reading plan');
     assert.ok(native.handler, 'onState handler registered');
     const second = win.Pimsleur.session().queue[1].item;
     native.handler({ status: 'playing', index: 1, total: 12 });
@@ -1382,6 +1388,11 @@ async function batchTests() {
     assert.ok(/id="pm-advanced" class="hidden"/.test(html), 'advanced reading options start collapsed');
     assert.ok(html.includes('id="pm-advanced-toggle"'), 'advanced toggle exists');
     assert.ok(html.includes('Bạn nói được không?'), 'the grade question is phrased plainly');
+    // Every preset speed must exist in the row select, or it renders blank.
+    const row0 = html.slice(html.indexOf('id="pm-seq-0-speed"'), html.indexOf('</select>', html.indexOf('id="pm-seq-0-speed"')));
+    for (const sp of ['0.55', '0.75', '1', '1.1', '1.25', '1.5']) {
+      assert.ok(row0.includes('value="' + sp + '"'), 'speed ' + sp + ' is offered in the editor');
+    }
     console.log('OK  main screens use words + SVG icons; advanced options collapsed');
   }
 
@@ -1407,27 +1418,54 @@ async function batchTests() {
     console.log('OK  advanced reading options are collapsed by default and toggle');
   }
 
-  // Reading settings: shared speed, live preview, standard voice, reset.
+  // Reading settings: presets, editable sequence, live summary, shared speed.
   {
     const { win, els } = buildSandbox();
     await wait(80);
     for (let i = 0; i < 150 && els['pm-home'].classList.contains('hidden'); i++) await wait(20);
     els['pm-settings-open'].dispatch('click');
-    assert.ok(els['pm-reads-secondary-label'].textContent.includes('đọc mấy lần'),
-      'answer label names the count: ' + els['pm-reads-secondary-label'].textContent);
-    assert.ok(els['pm-reads-primary-label'].textContent.includes('đọc mấy lần'),
-      'meaning label names the count: ' + els['pm-reads-primary-label'].textContent);
     els['pm-advanced-toggle'].dispatch('click');
-    assert.strictEqual(els['pm-preview-study'].textContent, 'Học: từ (thường) → từ (chậm) → từ (chậm hơn) → nghĩa');
-    assert.strictEqual(els['pm-preview-listen'].textContent, 'Nghe: từ (thường) → từ (chậm) → từ (chậm hơn) → nghĩa → câu ví dụ');
-    els['pm-reads-secondary'].value = '2';
-    els['pm-reads-secondary'].dispatch('change');
-    assert.strictEqual(els['pm-preview-study'].textContent, 'Học: từ (thường) → từ (chậm) → nghĩa',
-      'preview follows the count: ' + els['pm-preview-study'].textContent);
-    els['pm-read-order'].value = 'primary_first';
-    els['pm-read-order'].dispatch('change');
-    assert.strictEqual(els['pm-preview-study'].textContent, 'Học: nghĩa → từ (thường) → từ (chậm)',
-      'preview follows the order: ' + els['pm-preview-study'].textContent);
+    // Default = Pimsleur preset, shown as the exact sequence.
+    assert.strictEqual(els['pm-preview-live'].textContent, 'Bạn sẽ nghe: EN → EN → EN → VI');
+    assert.ok(els['pm-preset-pimsleur'].classList.contains('is-on'), 'Pimsleur preset is active');
+    assert.ok(!els['pm-seq-3'].classList.contains('hidden'), 'four steps shown');
+    assert.ok(els['pm-seq-4'].classList.contains('hidden'), 'unused rows hidden');
+    assert.strictEqual(els['pm-seq-0-lang'].textContent, 'EN');
+    assert.strictEqual(els['pm-seq-3-lang'].textContent, 'VI');
+    assert.strictEqual(els['pm-seq-0-speed'].value, '1');
+    assert.strictEqual(els['pm-seq-1-speed'].value, '0.75');
+    assert.strictEqual(els['pm-seq-3-speed'].value, '1');
+    // A preset replaces the sequence and updates the summary immediately.
+    els['pm-preset-contrast'].dispatch('click');
+    assert.strictEqual(els['pm-preview-live'].textContent, 'Bạn sẽ nghe: VI → EN → VI → EN');
+    assert.ok(els['pm-preset-contrast'].classList.contains('is-on'));
+    assert.ok(!els['pm-preset-pimsleur'].classList.contains('is-on'), 'only one preset is active');
+    // Editing one row: language, speed, reorder, delete, add.
+    els['pm-seq-0-lang'].dispatch('click');
+    assert.strictEqual(els['pm-preview-live'].textContent, 'Bạn sẽ nghe: EN → EN → VI → EN', 'row language toggles');
+    els['pm-seq-1-speed'].value = '1.1';
+    els['pm-seq-1-speed'].dispatch('change');
+    els['pm-seq-0-right'].dispatch('click');
+    assert.strictEqual(JSON.parse(win.localStorage.getItem('dict_pimsleur_seq'))[0].speed, 1.1,
+      'reorder moved the 1.1 step to the front');
+    els['pm-seq-3-del'].dispatch('click');
+    assert.strictEqual(els['pm-preview-live'].textContent, 'Bạn sẽ nghe: EN → EN → VI', 'delete removes one step');
+    els['pm-seq-add'].dispatch('click');
+    assert.strictEqual(els['pm-preview-live'].textContent, 'Bạn sẽ nghe: EN → EN → VI → EN', 'add appends a step');
+    // The last target read can never be deleted: check the stored sequence
+    // after every delete, while it is still possible to catch an empty one.
+    for (let k = 0; k < 8; k++) {
+      els['pm-seq-0-del'].dispatch('click');
+      const kept = JSON.parse(win.localStorage.getItem('dict_pimsleur_seq'));
+      assert.ok(kept.some((s) => s.side === 'target'), 'a target read survives every delete');
+    }
+    const saved = JSON.parse(win.localStorage.getItem('dict_pimsleur_seq'));
+    assert.strictEqual(saved.filter((s) => s.side === 'target').length, 1, 'at least one target read stays');
+    // Reset restores Pimsleur and the default gaps.
+    els['pm-read-defaults'].dispatch('click');
+    assert.strictEqual(els['pm-preview-live'].textContent, 'Bạn sẽ nghe: EN → EN → EN → VI');
+    assert.strictEqual(els['pm-gap-read'].value, '800');
+    assert.strictEqual(els['pm-gap-item'].value, '1400');
     // One speed preference: both views stay in sync.
     els['pm-speed'].value = '0.85';
     els['pm-speed'].dispatch('change');
@@ -1436,18 +1474,40 @@ async function batchTests() {
     els['pm-listen-speed'].dispatch('change');
     assert.strictEqual(els['pm-speed'].value, '1.15', 'settings follows the listening speed');
     assert.strictEqual(win.localStorage.getItem('dict_pimsleur_speed'), '1.15', 'one stored speed');
+    // Gaps are saved.
+    els['pm-gap-read'].value = '1000';
+    els['pm-gap-read'].dispatch('change');
+    assert.strictEqual(win.localStorage.getItem('dict_pimsleur_gap_read'), '1000');
     // The standard voice is remembered per target language.
     els['pm-voice'].value = 'en-GB';
     els['pm-voice'].dispatch('change');
     assert.strictEqual(win.Pimsleur.standardVoiceLang('en'), 'en-GB', 'picked standard voice');
-    // Reset restores the whole reading group.
-    els['pm-read-defaults'].dispatch('click');
-    assert.strictEqual(els['pm-reads-secondary'].value, '3');
-    assert.strictEqual(els['pm-reads-primary'].value, '1');
-    assert.strictEqual(els['pm-read-order'].value, 'secondary_first');
-    assert.strictEqual(els['pm-preview-study'].textContent, 'Học: từ (thường) → từ (chậm) → từ (chậm hơn) → nghĩa');
     els['pm-settings-close'].dispatch('click');
-    console.log('OK  reading settings: shared speed, live preview, voice, reset');
+    console.log('OK  reading sequence editor: presets, rows, gaps, shared speed');
+  }
+
+  // A saved sequence drives the study answer block, not just the preview.
+  {
+    const { win, els } = buildSandbox();
+    await wait(80);
+    for (let i = 0; i < 150 && els['pm-home'].classList.contains('hidden'); i++) await wait(20);
+    win.localStorage.setItem('dict_pimsleur_seq', JSON.stringify([
+      { side: 'base', speed: 1 }, { side: 'target', speed: 1 }, { side: 'base', speed: 1 }
+    ]));
+    await win.Pimsleur.boot();
+    els['pm-safety-ok'].dispatch('click');
+    els['pm-start'].dispatch('click');
+    await wait(20);
+    const spoken = [];
+    win.TTS.speak = (t, l, o) => { spoken.push({ t, speed: o && o.speed }); return Promise.resolve({ ok: true }); };
+    els['pm-reveal'].dispatch('click');
+    await wait(2500);
+    const item = win.Pimsleur.session().queue[0].item;
+    const block = spoken.filter((c) => c.t === item.we || c.t === item.wv);
+    assert.deepStrictEqual(block.map((c) => c.t), [item.wv, item.we, item.wv],
+      'saved sequence order is what the learner hears');
+    els['pm-quit'].dispatch('click');
+    console.log('OK  saved reading sequence drives the study answer block');
   }
 
   // The reading order drives passive listening too.
