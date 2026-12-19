@@ -65,12 +65,13 @@ Self-contained offline language learning app (no server, no account). One simple
 
 ## What's inside this build
 - Word dataset: ${DATA_INFO}
-- **Single-mode Pimsleur app**: 12 mục/ngày, mỗi mục **từ → câu**: nghe tiếng Việt → tự nói 3-4s → đáp án tiếng Anh → nhắc lại chậm → tự chấm
-- **🎧 Nghe bài này**: nghe thụ động cả bài (chạy nền khi tắt màn hình trên Android), play/pause, câu trước/sau, tốc độ, hẹn giờ tắt
+- **Single-mode Pimsleur app**: 12 mục/ngày, mỗi mục **từ → câu**: nghe tiếng Việt → tự nói 3-4s → đáp án ngoại ngữ → nhắc lại chậm → tự chấm
+- **Nghe thụ động**: nghe cả bài (chạy nền khi tắt màn hình trên Android), play/pause, câu trước/sau, chuyển cả bài, tốc độ, hẹn giờ tắt
+- **Giao diện gọn**: mỗi màn một hành động chính, nút chấm điểm có chữ (Chưa được / Gần đúng / Nói được), cài đặt nâng cao thu gọn
 - **Chọn cặp ngôn ngữ** gốc/học trong Cài đặt (35 ngôn ngữ); tiến độ riêng từng cặp
-- Chấm 3 mức (Chưa được / Gần đúng / Nói được), **học tiếp giữa bài**, bỏ qua mục đã biết
+- Chấm 3 mức, **học tiếp giữa bài**, bỏ qua mục đã biết
 - **Tự động phát hiện bản mới** + cài đè ngay trong app (update-info.json, kiểm tra SHA-256)
-- Thống kê hôm nay + chuỗi ngày; cài đặt tốc độ đọc, giao diện sáng/tối, mic, đặt lại tiến độ
+- Thống kê hôm nay + chuỗi ngày; cài đặt tốc độ đọc, nhịp đọc, giao diện sáng/tối, mic, đặt lại tiến độ
 - Ôn 1/3/7/16… tối đa 180 ngày, trộn câu cũ vào bài mới; mở bài khi đúng ≥80%; không cần bàn phím trong luồng học
 - Natural bilingual examples (lang/<base>.json + lang/<target>.json); không tải drills.json 22 MB khi mở
 - On-device microphone speech check (Android SpeechRecognizer + Web Speech fallback) — RECORD_AUDIO permission; audio is never uploaded

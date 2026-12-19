@@ -668,7 +668,6 @@
     .pm-link:disabled { opacity: 0.4; text-decoration: none; }
     .pm-ico { width: 1.4rem; height: 1.4rem; display: block; fill: currentColor; }
     .pm-ico-btn { display: inline-flex; align-items: center; justify-content: center; }
-    .pm-grade-btn .pm-ico { width: 1.5rem; height: 1.5rem; margin: 0 auto; }
     .pm-overall { display: flex; align-items: center; gap: 0.6rem; margin: 0.4rem 0 0.2rem; }
     .pm-ring { width: 2.4rem; height: 2.4rem; transform: rotate(-90deg); flex: none; }
     .pm-ring circle { fill: none; stroke-width: 4; }
@@ -694,12 +693,15 @@
     .pm-progress { height: 0.45rem; border-radius: 1rem; background: var(--line);
       overflow: hidden; margin: 0.4rem 0 1.4rem; }
     .pm-progress > div { height: 100%; background: var(--accent); width: 0; transition: width 0.3s; }
-    /* Equal size and height; only colour separates primary from secondary. */
+    /* Same size and height everywhere; only the primary action is filled. */
     .pm-primary, .pm-secondary { min-height: 3.4rem; border-radius: 0.95rem;
       font-size: 1.05rem; font-weight: 800; }
     .pm-primary { width: 100%; background: var(--accent); color: #fff; margin-top: 0.3rem; }
-    .pm-secondary { padding: 0.5rem 1rem; background: var(--accent-soft);
-      color: var(--text); border: 0; }
+    .pm-secondary { padding: 0.5rem 1rem; background: transparent;
+      color: var(--text); border: 1px solid var(--line); }
+    #pm-listen, #pm-mic { display: inline-flex; align-items: center;
+      justify-content: center; gap: 0.45rem; }
+    #pm-listen { width: 100%; margin-top: 0.6rem; }
     .pm-step-top { display: flex; justify-content: space-between; align-items: center;
       color: var(--sub); font-size: 0.85rem; margin-bottom: 1.2rem; }
     .pm-cue { font-size: 1.7rem; line-height: 1.35; font-weight: 700; margin: 0.6rem 0 0.4rem;
@@ -723,16 +725,16 @@
     .pm-answer-text { font-size: 1.65rem; line-height: 1.35; font-weight: 700;
       min-height: 5rem; margin: 0.75rem 0 1.1rem; }
     .pm-grade { display: flex; gap: 0.7rem; margin-top: 1.2rem; }
-    .pm-grade-btn { flex: 1; min-height: 3.2rem; border-radius: 0.9rem; color: #fff; font-weight: 800; }
-    .pm-grade-btn { font-size: 0.9rem; }
+    .pm-grade-btn { flex: 1; min-height: 3.2rem; border-radius: 0.9rem; color: #fff; font-weight: 800;
+      display: flex; align-items: center; justify-content: center; gap: 0.3rem;
+      font-size: 0.82rem; padding: 0 0.3rem; }
+    .pm-grade-btn .pm-ico { width: 1.15rem; height: 1.15rem; margin: 0; flex: none; }
     .pm-grade-btn.good { background: var(--good); color: var(--good-fg); }
     .pm-grade-btn.bad { background: var(--bad); color: var(--bad-fg); }
     .pm-grade-btn.warn { background: var(--warn); color: var(--warn-fg); }
     .pm-score { font-size: 3.6rem; font-weight: 800; color: var(--accent); line-height: 1; margin: 0.8rem 0 1.4rem; }
     .pm-score-total { font-size: 1.4rem; color: var(--sub); }
-    .pm-speed-row { display: flex; align-items: center; justify-content: center; gap: 0.6rem;
-      margin-top: 0.9rem; }
-    .pm-speed-row select, .pm-row select { background: var(--bg); border: 1px solid var(--line); color: var(--text);
+    .pm-row select { background: var(--bg); border: 1px solid var(--line); color: var(--text);
       border-radius: 0.6rem; padding: 0.4rem 0.6rem; font: inherit; }
     .pm-row { display: flex; align-items: center; justify-content: space-between; gap: 1rem;
       padding: 0.8rem 0; border-bottom: 1px solid var(--line); color: var(--text);
@@ -772,8 +774,42 @@
       justify-content: center; margin-top: 0.9rem; }
     .pm-actions .pm-primary { margin-top: 0; }
     .pm-actions .pm-grade { margin-top: 0; }
+    .pm-hint { color: var(--sub); font-size: 0.82rem; font-weight: 700;
+      letter-spacing: 0.04em; text-align: center; margin: 0 0 0.2rem; }
+    .pm-count-hint { color: var(--sub); font-size: 0.85rem; margin: 0.15rem 0 0.8rem; }
+    #pm-mic { margin-top: 0.2rem; }
+    .pm-reveal { display: inline-flex; align-items: center; gap: 0.4rem;
+      margin: 0.9rem auto 0; padding: 0.45rem 0.8rem; border-radius: 0.8rem;
+      background: transparent; border: 1px solid var(--line); color: var(--sub);
+      font-size: 0.85rem; font-weight: 700; }
+    .pm-reveal:disabled { opacity: 0.4; }
+    .pm-grade-q { color: var(--sub); font-size: 0.88rem; margin: 0 0 0.55rem; }
+    .pm-skip { margin: 1rem auto 0; display: block; font-size: 0.82rem; }
+    .pm-section-label { color: var(--sub); font-size: 0.72rem; font-weight: 800;
+      letter-spacing: 0.12em; text-transform: uppercase; margin: 1.4rem 0 0.2rem;
+      text-align: left; }
+    #pm-settings .pm-section-label:first-of-type { margin-top: 0.2rem; }
+    .pm-advanced-toggle { width: 100%; display: flex; align-items: center;
+      justify-content: space-between; gap: 0.5rem; background: none; color: var(--text);
+      font-weight: 700; font-size: 0.95rem; padding: 0.8rem 0;
+      border-bottom: 1px solid var(--line); }
+    .pm-advanced-toggle .pm-ico { transition: transform 0.15s ease; }
+    .pm-advanced-toggle[aria-expanded="true"] .pm-ico { transform: rotate(180deg); }
+    .pm-block-nav { display: flex; align-items: center; justify-content: space-between;
+      gap: 0.5rem; margin: 0 0 0.6rem; }
+    .pm-block-nav .pm-link { display: inline-flex; align-items: center; gap: 0.25rem;
+      text-decoration: none; font-weight: 700; }
+    .pm-block-label { color: var(--sub); font-size: 0.85rem; font-weight: 700; }
+    .pm-listen-controls { margin-top: 0; align-items: center; }
+    .pm-listen-opts { display: flex; gap: 0.6rem; justify-content: center;
+      flex-wrap: wrap; margin-top: 1rem; }
+    .pm-chip { display: inline-flex; align-items: center; gap: 0.4rem;
+      color: var(--sub); font-size: 0.82rem; }
+    .pm-chip select { background: var(--card); border: 1px solid var(--line);
+      color: var(--text); border-radius: 99px; padding: 0.35rem 0.6rem; font: inherit; }
     @media (prefers-reduced-motion: reduce) {
       .pm-dot { animation: none; }
+      .pm-advanced-toggle .pm-ico { transition: none; }
     }
     .pm-verline { color: var(--sub); font-size: 0.8rem; margin-top: 0.15rem; }
     #pm-settings .pm-row #checkupd { margin: 0; text-decoration: none; }
@@ -812,18 +848,24 @@
     <symbol id="i-approx" viewBox="0 0 24 24"><path d="M4 9.5c2-2 4-2 6 0s4 2 6 0M4 14.5c2-2 4-2 6 0s4 2 6 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
     <symbol id="i-eye" viewBox="0 0 24 24"><path d="M12 4.5C7 4.5 2.7 7.6 1 12c1.7 4.4 6 7.5 11 7.5s9.3-3.1 11-7.5c-1.7-4.4-6-7.5-11-7.5zm0 12.5a5 5 0 110-10 5 5 0 010 10zm0-8a3 3 0 100 6 3 3 0 000-6z"/></symbol>
     <symbol id="i-known" viewBox="0 0 24 24"><path d="M12 2a10 10 0 100 20 10 10 0 000-20zm-1.2 14.6l-3.9-3.9 1.4-1.4 2.5 2.5 5.4-5.4 1.4 1.4z"/></symbol>
+    <symbol id="i-sound" viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0014 7.97v8.05A4.5 4.5 0 0016.5 12zM14 3.23v2.06a7 7 0 010 13.42v2.06a9 9 0 000-17.54z"/></symbol>
+    <symbol id="i-muted" viewBox="0 0 24 24"><path d="M16.5 12A4.5 4.5 0 0014 7.97v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51A8.8 8.8 0 0021 12a8.99 8.99 0 00-7-8.77v2.06A7 7 0 0119 12zM4.27 3L3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06a9 9 0 003.69-1.45L19.73 21 21 19.73l-9-9L4.27 3zM12 4L9.91 6.09 12 8.18V4z"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 00.12-.61l-1.92-3.32a.488.488 0 00-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 00-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 00-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6A3.6 3.6 0 1112 8.4a3.6 3.6 0 010 7.2z"/></symbol>
+    <symbol id="i-headphones" viewBox="0 0 24 24"><path d="M12 3a9 9 0 00-9 9v7a2 2 0 002 2h2a1 1 0 001-1v-6a1 1 0 00-1-1H5v-1a7 7 0 0114 0v1h-2a1 1 0 00-1 1v6a1 1 0 001 1h2a2 2 0 002-2v-7a9 9 0 00-9-9z"/></symbol>
+    <symbol id="i-mic" viewBox="0 0 24 24"><path d="M12 14a3 3 0 003-3V5a3 3 0 00-6 0v6a3 3 0 003 3zm5-3a5 5 0 01-10 0H5a7 7 0 006 6.92V21h2v-3.08A7 7 0 0019 11h-2z"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="M7.4 8.6L12 13.2l4.6-4.6L18 10l-6 6-6-6z"/></symbol>
   </svg>
 <section id="pimsleur-screen" aria-label="Học nói theo phương pháp Pimsleur">
     <div class="pm-head">
       <div class="pm-brand">dict<span>·</span>learn</div>
       <div>
-        <button id="pm-sound" class="pm-link" type="button" aria-label="Bật/tắt âm thanh">🔊</button>
-        <button id="pm-settings-open" class="pm-link" type="button" aria-label="Cài đặt">⚙</button>
+        <button id="pm-sound" class="pm-link pm-ico-btn" type="button" aria-label="Bật/tắt âm thanh"><svg class="pm-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-sound"/></svg></button>
+        <button id="pm-settings-open" class="pm-link pm-ico-btn" type="button" aria-label="Cài đặt"><svg class="pm-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-gear"/></svg></button>
       </div>
     </div>
 
     <div id="pm-safety" class="pm-safety hidden">
-      ⚠️ Không học khi đang lái xe. Bạn cần nghe rõ âm thanh giao thông.
+      <strong>Lưu ý:</strong> Không học khi đang lái xe. Bạn cần nghe rõ âm thanh giao thông.
       <button id="pm-safety-ok" type="button">Đã hiểu</button>
     </div>
 
@@ -835,9 +877,10 @@
 
       <div id="pm-home" class="pm-card hidden">
         <div id="pm-kicker" class="pm-kicker">BÀI 1 · A1</div>
-        <h1 id="pm-title">12 từ và câu hôm nay</h1>
+        <h1 id="pm-title">Bài học hôm nay</h1>
+        <p id="pm-home-sub" class="pm-sub">12 mục · khoảng 8 phút</p>
         <div class="pm-today-row">
-          <span id="pm-today">Hôm nay: 0/12</span>
+          <span id="pm-today">Hôm nay 0/12</span>
           <span id="pm-streak">Chuỗi 0 ngày</span>
         </div>
         <div id="pm-progress-wrap" class="pm-progress"><div id="pm-progress-bar"></div></div>
@@ -848,9 +891,9 @@
           </svg>
           <span id="pm-overall-text" class="pm-overall-text">Đã thuộc 0/0</span>
         </div>
-        <button id="pm-start" class="pm-primary" type="button">Bắt đầu bài 1 →</button>
-        <button id="pm-listen" class="pm-secondary" type="button">🎧 Nghe bài này</button>
-        <button id="pm-known" class="pm-link" type="button">Đã thuộc bài này · sang bài tiếp →</button>
+        <button id="pm-start" class="pm-primary" type="button">Bắt đầu học</button>
+        <button id="pm-listen" class="pm-secondary" type="button"><svg class="pm-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-headphones"/></svg> Nghe thụ động</button>
+        <button id="pm-known" class="pm-link" type="button">Đã biết bài này? Bỏ qua bài</button>
       </div>
 
       <div id="pm-settings" class="pm-card hidden" aria-label="Cài đặt">
@@ -858,12 +901,14 @@
           <span>Cài đặt</span>
           <button id="pm-settings-close" class="pm-link pm-ico-btn" type="button" aria-label="Đóng"><svg class="pm-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-close"/></svg></button>
         </div>
+        <div class="pm-section-label">Ngôn ngữ</div>
         <label class="pm-row">Ngôn ngữ gốc
           <select id="pm-base" aria-label="Ngôn ngữ gốc"></select>
         </label>
         <label class="pm-row">Ngôn ngữ học
           <select id="pm-target" aria-label="Ngôn ngữ học"></select>
         </label>
+        <div class="pm-section-label">Giọng đọc</div>
         <label class="pm-row">Tốc độ đọc
           <select id="pm-speed" aria-label="Tốc độ đọc">
             <option value="0.85">Chậm</option>
@@ -871,51 +916,58 @@
             <option value="1.15">Nhanh</option>
           </select>
         </label>
-        <label class="pm-row">Số mục mỗi bài
-          <select id="pm-batch" aria-label="Số mục mỗi bài" title="12 là mức chuẩn; tăng nếu bạn học nhanh">
-            <option value="1">12 mục · chuẩn</option>
-            <option value="2">24 mục</option>
-            <option value="3">36 mục</option>
-            <option value="4">48 mục</option>
-            <option value="5">60 mục</option>
-            <option value="6">72 mục</option>
-            <option value="7">84 mục</option>
-            <option value="8">96 mục</option>
-            <option value="9">108 mục</option>
-            <option value="10">120 mục</option>
-          </select>
+        <label class="pm-row">Nói thử bằng mic
+          <input id="pm-mic-toggle" type="checkbox" checked>
         </label>
-        <label class="pm-row">Số lần đọc đáp án
-          <select id="pm-reads-secondary" aria-label="Số lần đọc đáp án">
-            <option value="1">1 lần</option>
-            <option value="2">2 lần</option>
-            <option value="3" selected>3 lần · chuẩn</option>
-            <option value="4">4 lần</option>
-            <option value="5">5 lần</option>
-          </select>
-        </label>
-        <label class="pm-row">Số lần đọc nghĩa
-          <select id="pm-reads-primary" aria-label="Số lần đọc nghĩa">
-            <option value="0">Không đọc</option>
-            <option value="1" selected>1 lần · chuẩn</option>
-            <option value="2">2 lần</option>
-          </select>
-        </label>
-        <label class="pm-row">Thứ tự đọc
-          <select id="pm-read-order" aria-label="Thứ tự đọc">
-            <option value="secondary_first" selected>Đáp án → nghĩa</option>
-            <option value="primary_first">Nghĩa → đáp án</option>
-          </select>
-        </label>
+        <button id="pm-advanced-toggle" class="pm-advanced-toggle" type="button" aria-expanded="false">
+          <span>Cách đọc chi tiết</span>
+          <svg class="pm-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-chevron"/></svg>
+        </button>
+        <div id="pm-advanced" class="hidden">
+          <label class="pm-row">Đáp án đọc mấy lần
+            <select id="pm-reads-secondary" aria-label="Số lần đọc đáp án">
+              <option value="1">1 lần</option>
+              <option value="2">2 lần</option>
+              <option value="3" selected>3 lần · chuẩn</option>
+              <option value="4">4 lần</option>
+              <option value="5">5 lần</option>
+            </select>
+          </label>
+          <label class="pm-row">Nghĩa đọc mấy lần
+            <select id="pm-reads-primary" aria-label="Số lần đọc nghĩa">
+              <option value="0">Không đọc</option>
+              <option value="1" selected>1 lần · chuẩn</option>
+              <option value="2">2 lần</option>
+            </select>
+          </label>
+          <label class="pm-row">Đọc gì trước
+            <select id="pm-read-order" aria-label="Thứ tự đọc">
+              <option value="secondary_first" selected>Đáp án → nghĩa</option>
+              <option value="primary_first">Nghĩa → đáp án</option>
+            </select>
+          </label>
+          <label class="pm-row">Độ dài bài
+            <select id="pm-batch" aria-label="Số mục mỗi bài" title="12 là mức chuẩn; tăng nếu bạn học nhanh">
+              <option value="1">12 mục · chuẩn</option>
+              <option value="2">24 mục</option>
+              <option value="3">36 mục</option>
+              <option value="4">48 mục</option>
+              <option value="5">60 mục</option>
+              <option value="6">72 mục</option>
+              <option value="7">84 mục</option>
+              <option value="8">96 mục</option>
+              <option value="9">108 mục</option>
+              <option value="10">120 mục</option>
+            </select>
+          </label>
+        </div>
+        <div class="pm-section-label">Khác</div>
         <label class="pm-row">Giao diện
           <select id="pm-theme" aria-label="Giao diện">
             <option value="auto">Theo máy</option>
             <option value="light">Sáng</option>
             <option value="dark">Tối</option>
           </select>
-        </label>
-        <label class="pm-row">Mic khi học
-          <input id="pm-mic-toggle" type="checkbox" checked>
         </label>
         <label class="pm-row">Tự động cập nhật
           <input type="checkbox" id="autoupd" checked>
@@ -929,9 +981,10 @@
 
       <div id="pm-step" class="pm-card hidden">
         <div class="pm-step-top">
-          <span id="pm-counter">1 / 12</span>
+          <span id="pm-counter">Mục 1/12</span>
           <button id="pm-quit" class="pm-link pm-ico-btn" type="button" aria-label="Thoát bài"><svg class="pm-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-close"/></svg></button>
         </div>
+        <div id="pm-hint" class="pm-hint">Nghe và nhắc lại</div>
         <div class="pm-flow">
           <div id="pm-cue-wrap">
             <div id="pm-cue" class="pm-cue" aria-live="polite" role="button" tabindex="0" title="Chạm để nghe lại"></div>
@@ -943,22 +996,24 @@
               <span id="pm-count" class="pm-count">4</span>
               <span class="pm-count-unit">giây</span>
             </div>
-            <button id="pm-mic" class="pm-secondary" type="button">🎤 Nói thử</button>
+            <div class="pm-count-hint">Nói to lên</div>
+            <button id="pm-mic" class="pm-secondary" type="button"><svg class="pm-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-mic"/></svg><span id="pm-mic-label">Nói thử</span></button>
             <input id="pm-mic-input" class="hidden" type="hidden" autocomplete="off" aria-hidden="true">
             <div id="pm-mic-note" class="pm-mic-note"></div>
-            <button id="pm-reveal" class="pm-link pm-ico-btn" type="button" aria-label="Xem đáp án" disabled><svg class="pm-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-eye"/></svg></button>
+            <button id="pm-reveal" class="pm-reveal" type="button" aria-label="Xem đáp án" disabled><svg class="pm-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-eye"/></svg><span>Xem đáp án</span></button>
           </div>
           <div id="pm-answer" class="pm-answer hidden">
             <div id="pm-answer-text" class="pm-answer-text" aria-live="polite"></div>
             <div class="pm-actions">
-              <button id="pm-continue" class="pm-primary hidden" type="button" aria-label="Câu tiếp"><svg class="pm-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-arrow"/></svg></button>
+              <button id="pm-continue" class="pm-primary hidden" type="button" aria-label="Tiếp tục">Tiếp tục <svg class="pm-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-arrow"/></svg></button>
+              <div id="pm-grade-q" class="pm-grade-q hidden">Bạn nói được không?</div>
               <div id="pm-grade" class="pm-grade">
-                <button id="pm-wrong" class="pm-grade-btn bad" type="button" aria-label="Chưa được"><svg class="pm-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-x"/></svg></button>
-                <button id="pm-hard" class="pm-grade-btn warn" type="button" aria-label="Gần đúng"><svg class="pm-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-approx"/></svg></button>
-                <button id="pm-right" class="pm-grade-btn good" type="button" aria-label="Nói được"><svg class="pm-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-check"/></svg></button>
+                <button id="pm-wrong" class="pm-grade-btn bad" type="button" aria-label="Chưa được"><svg class="pm-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-x"/></svg><span>Chưa được</span></button>
+                <button id="pm-hard" class="pm-grade-btn warn" type="button" aria-label="Gần đúng"><svg class="pm-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-approx"/></svg><span>Gần đúng</span></button>
+                <button id="pm-right" class="pm-grade-btn good" type="button" aria-label="Nói được"><svg class="pm-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-check"/></svg><span>Nói được</span></button>
               </div>
             </div>
-            <button id="pm-skip" class="pm-link pm-ico-btn" type="button" aria-label="Bỏ qua mục này (đã biết)"><svg class="pm-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-known"/></svg></button>
+            <button id="pm-skip" class="pm-link pm-skip" type="button">Bỏ qua mục đã biết</button>
           </div>
           </div>
         </div>
@@ -975,7 +1030,7 @@
 
       <div id="pm-listen-screen" class="pm-card hidden" aria-label="Nghe thụ động cả bài">
         <div class="pm-step-top">
-          <span id="pm-listen-counter">1 / 12</span>
+          <span id="pm-listen-counter">Mục 1/12</span>
           <button id="pm-listen-close" class="pm-link pm-ico-btn" type="button" aria-label="Đóng"><svg class="pm-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-close"/></svg></button>
         </div>
         <div class="pm-listen-deck" aria-live="polite">
@@ -984,28 +1039,33 @@
           <div id="pm-listen-ex-target" class="pm-listen-target pm-listen-ex"></div>
           <div id="pm-listen-ex-base" class="pm-listen-base pm-listen-ex"></div>
         </div>
-        <div class="pm-grade">
-          <button id="pm-listen-block-prev" class="pm-secondary pm-ico-btn" type="button" aria-label="Bài trước"><svg class="pm-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-block-prev"/></svg></button>
+        <div class="pm-block-nav">
+          <button id="pm-listen-block-prev" class="pm-link" type="button" aria-label="Bài trước"><svg class="pm-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-block-prev"/></svg> Bài trước</button>
+          <span id="pm-listen-block-label" class="pm-block-label">Bài 1</span>
+          <button id="pm-listen-block-next" class="pm-link" type="button" aria-label="Bài sau">Bài sau <svg class="pm-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-block-next"/></svg></button>
+        </div>
+        <div class="pm-grade pm-listen-controls">
           <button id="pm-listen-prev" class="pm-secondary pm-ico-btn" type="button" aria-label="Câu trước"><svg class="pm-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-prev"/></svg></button>
           <button id="pm-listen-toggle" class="pm-primary pm-ico-btn" type="button" aria-label="Phát"><svg class="pm-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-play"/></svg></button>
           <button id="pm-listen-next" class="pm-secondary pm-ico-btn" type="button" aria-label="Câu sau"><svg class="pm-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-next"/></svg></button>
-          <button id="pm-listen-block-next" class="pm-secondary pm-ico-btn" type="button" aria-label="Bài sau"><svg class="pm-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-block-next"/></svg></button>
         </div>
-        <label class="pm-sub pm-speed-row">Tốc độ
-          <select id="pm-listen-speed" aria-label="Tốc độ đọc">
-            <option value="0.85">Chậm</option>
-            <option value="1" selected>Thường</option>
-            <option value="1.15">Nhanh</option>
-          </select>
-        </label>
-        <label class="pm-sub pm-speed-row">Hẹn giờ
-          <select id="pm-listen-sleep" aria-label="Hẹn giờ tắt">
-            <option value="0" selected>Tắt</option>
-            <option value="10">10 phút</option>
-            <option value="20">20 phút</option>
-            <option value="30">30 phút</option>
-          </select>
-        </label>
+        <div class="pm-listen-opts">
+          <label class="pm-chip">Tốc độ
+            <select id="pm-listen-speed" aria-label="Tốc độ đọc">
+              <option value="0.85">Chậm</option>
+              <option value="1" selected>Thường</option>
+              <option value="1.15">Nhanh</option>
+            </select>
+          </label>
+          <label class="pm-chip">Hẹn giờ
+            <select id="pm-listen-sleep" aria-label="Hẹn giờ tắt">
+              <option value="0" selected>Tắt</option>
+              <option value="10">10 phút</option>
+              <option value="20">20 phút</option>
+              <option value="30">30 phút</option>
+            </select>
+          </label>
+        </div>
       </div>
     </div>
 

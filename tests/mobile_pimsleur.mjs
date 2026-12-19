@@ -46,18 +46,19 @@ class El {
 
 const IDS = [
   'pimsleur-screen', 'pm-safety', 'pm-safety-ok', 'pm-sound',
-  'pm-loading', 'pm-error', 'pm-home', 'pm-kicker', 'pm-title',
+  'pm-loading', 'pm-error', 'pm-home', 'pm-kicker', 'pm-title', 'pm-home-sub',
   'pm-progress-wrap', 'pm-progress-bar', 'pm-ring-fg', 'pm-overall-text', 'pm-today', 'pm-streak', 'pm-start', 'pm-listen', 'pm-known',
   'pm-settings', 'pm-settings-open', 'pm-settings-close', 'pm-base', 'pm-target', 'pm-speed', 'pm-batch', 'pm-theme',
   'pm-mic-toggle', 'pm-reset', 'pm-retry',
-  'pm-step', 'pm-counter', 'pm-quit', 'pm-cue-wrap', 'pm-cue',
-  'pm-silence', 'pm-count', 'pm-mic',
+  'pm-advanced', 'pm-advanced-toggle',
+  'pm-step', 'pm-counter', 'pm-quit', 'pm-cue-wrap', 'pm-cue', 'pm-hint',
+  'pm-silence', 'pm-count', 'pm-mic', 'pm-mic-label',
   'pm-mic-note', 'pm-mic-input', 'pm-reveal', 'pm-answer', 'pm-answer-text',
   'pm-reads-secondary', 'pm-reads-primary', 'pm-read-order',
-  'pm-continue', 'pm-grade', 'pm-right', 'pm-hard', 'pm-wrong', 'pm-skip',
+  'pm-continue', 'pm-grade', 'pm-grade-q', 'pm-right', 'pm-hard', 'pm-wrong', 'pm-skip',
   'pm-done', 'pm-done-title', 'pm-done-sub',
   'pm-score-num', 'pm-next', 'pm-again', 'pm-home-btn',
-  'pm-listen-screen', 'pm-listen-counter', 'pm-listen-close',
+  'pm-listen-screen', 'pm-listen-counter', 'pm-listen-close', 'pm-listen-block-label',
   'pm-listen-word', 'pm-listen-meaning', 'pm-listen-prev', 'pm-listen-toggle',
   'pm-listen-next', 'pm-listen-block-prev', 'pm-listen-block-next', 'pm-listen-speed', 'pm-listen-sleep',
   'pm-listen-ex-target', 'pm-listen-ex-base', 'pm-toast',
@@ -171,9 +172,9 @@ async function main() {
   assert.strictEqual(els['pm-answer-text'].textContent, sentenceAnswer, 'sentence answer');
   assert.ok(!els['pm-grade'].classList.contains('hidden'), 'grade shown at sentence stage');
   els['pm-right'].dispatch('click');
-  assert.ok(els['pm-counter'].textContent.startsWith('2 /'), 'advanced to item 2');
-  assert.ok(/^2 \/ \d+ · bài \d+\/\d+ · thuộc \d+\/\d+$/.test(els['pm-counter'].textContent),
-    'overall progress in the lesson counter: ' + els['pm-counter'].textContent);
+  assert.ok(els['pm-counter'].textContent.startsWith('Mục 2/'), 'advanced to item 2');
+  assert.ok(/^Mục 2\/\d+$/.test(els['pm-counter'].textContent),
+    'counter is item-only, no repeated overall progress: ' + els['pm-counter'].textContent);
   els['pm-settings-open'].dispatch('click');
   els['pm-settings-close'].dispatch('click');
   assert.ok(!els['pm-step'].classList.contains('hidden'), 'settings returns to the lesson');
@@ -208,14 +209,14 @@ async function main() {
   assert.ok(els['pm-start'].textContent.includes('Học tiếp'), 'resume label: ' + els['pm-start'].textContent);
   els['pm-start'].dispatch('click');
   await wait(20);
-  assert.ok(els['pm-counter'].textContent.startsWith('3 /'), 'resumed at item 3: ' + els['pm-counter'].textContent);
+  assert.ok(els['pm-counter'].textContent.startsWith('Mục 3/'), 'resumed at item 3: ' + els['pm-counter'].textContent);
   console.log('OK  resume mid-lesson');
 
   // 6) skip marks the item as mastered (60-day gap) and advances
   await wait(5);
   els['pm-reveal'].dispatch('click');
   els['pm-skip'].dispatch('click');
-  assert.ok(els['pm-counter'].textContent.startsWith('4 /'), 'skip advances: ' + els['pm-counter'].textContent);
+  assert.ok(els['pm-counter'].textContent.startsWith('Mục 4/'), 'skip advances: ' + els['pm-counter'].textContent);
   console.log('OK  skip marks known item and advances');
 
   // 7) listening shows the line being spoken
@@ -260,7 +261,7 @@ async function main() {
   console.log('OK  single-mode app, no legacy switch');
 
   // 9) home stats + settings + sleep timer wiring
-  assert.ok(/Hôm nay: \d+\/12/.test(els['pm-today'].textContent), 'today progress: ' + els['pm-today'].textContent);
+  assert.ok(/Hôm nay \d+\/12/.test(els['pm-today'].textContent), 'today progress: ' + els['pm-today'].textContent);
   assert.ok(/Chuỗi \d+ ngày/.test(els['pm-streak'].textContent), 'streak: ' + els['pm-streak'].textContent);
   els['pm-settings-open'].dispatch('click');
   assert.ok(!els['pm-settings'].classList.contains('hidden'), 'settings open');
@@ -297,7 +298,7 @@ async function main() {
   assert.ok(els['pm-known'].textContent.includes('Chắc chắn'), 'first tap arms the action');
   els['pm-known'].dispatch('click');
   assert.ok(els['pm-kicker'].textContent.includes('BÀI 2'), 'next lesson shown: ' + els['pm-kicker'].textContent);
-  assert.ok(/^Đã thuộc \d+\/\d+$/.test(els['pm-overall-text'].textContent), 'overall text: ' + els['pm-overall-text'].textContent);
+  assert.ok(/^Đã thuộc [\d.]+\/[\d.]+ từ · Bài [\d.]+\/[\d.]+$/.test(els['pm-overall-text'].textContent), 'overall text: ' + els['pm-overall-text'].textContent);
   assert.ok(parseFloat(els['pm-ring-fg'].attrs['stroke-dashoffset']) < 100.53, 'ring shows non-zero progress: ' + els['pm-ring-fg'].attrs['stroke-dashoffset']);
   const pKnown = await win.SrsStore.get('dict_pimsleur_v1_en_ja');
   assert.strictEqual(pKnown.unlocked, 1, 'lesson unlocked by mark-known');
@@ -314,21 +315,22 @@ async function batchTests() {
   els['pm-safety-ok'].dispatch('click');
 
   // Default: one lesson of 12.
-  assert.strictEqual(els['pm-title'].textContent, '12 từ và câu hôm nay');
+  assert.strictEqual(els['pm-title'].textContent, 'Bài học hôm nay');
+  assert.ok(els['pm-home-sub'].textContent.startsWith('12 mục'), 'one lesson: ' + els['pm-home-sub'].textContent);
   assert.strictEqual(win.Pimsleur.session().queue.length, 12, 'default queue = 12');
 
   // A fast learner picks 2 x 12 = 24 items, spanning two real lessons.
   els['pm-batch'].value = '2';
   els['pm-batch'].dispatch('change');
-  assert.strictEqual(els['pm-title'].textContent, '24 từ và câu hôm nay');
+  assert.ok(els['pm-home-sub'].textContent.startsWith('24 mục'), 'two lessons: ' + els['pm-home-sub'].textContent);
   assert.ok(els['pm-kicker'].textContent.includes('BÀI 1–2'), els['pm-kicker'].textContent);
   assert.strictEqual(win.Pimsleur.session().queue.length, 24, '2x queue = 24');
-  assert.ok(/Hôm nay: \d+\/24/.test(els['pm-today'].textContent), els['pm-today'].textContent);
+  assert.ok(/Hôm nay \d+\/24/.test(els['pm-today'].textContent), els['pm-today'].textContent);
 
   // 10 x 12 = 120 in one sitting, for the "superhuman" learner.
   els['pm-batch'].value = '10';
   els['pm-batch'].dispatch('change');
-  assert.strictEqual(els['pm-title'].textContent, '120 từ và câu hôm nay');
+  assert.ok(els['pm-home-sub'].textContent.startsWith('120 mục'), 'ten lessons: ' + els['pm-home-sub'].textContent);
   assert.strictEqual(win.Pimsleur.session().queue.length, 120, '10x queue = 120');
   assert.ok(els['pm-kicker'].textContent.includes('BÀI 1–10'), els['pm-kicker'].textContent);
 
@@ -471,9 +473,9 @@ async function batchTests() {
     els['pm-settings-close'].dispatch('click');
     await wait(5);
     assert.strictEqual(win.Pimsleur.session().pos, 2, 'position survives the change');
-    assert.ok(els['pm-counter'].textContent.startsWith('3 / 12'), 'still on the same queue: ' + els['pm-counter'].textContent);
+    assert.ok(els['pm-counter'].textContent.startsWith('Mục 3/12'), 'still on the same queue: ' + els['pm-counter'].textContent);
     els['pm-quit'].dispatch('click');
-    assert.strictEqual(els['pm-title'].textContent, '36 từ và câu hôm nay', 'home reflects the new batch');
+    assert.ok(els['pm-home-sub'].textContent.startsWith('36 mục'), 'home reflects the new batch: ' + els['pm-home-sub'].textContent);
     assert.ok(els['pm-start'].textContent.includes('Học tiếp') && els['pm-start'].textContent.includes('/12'),
       'resume keeps the in-progress queue: ' + els['pm-start'].textContent);
     els['pm-start'].dispatch('click');
@@ -702,8 +704,8 @@ async function batchTests() {
     native.handler({ status: 'playing', index: 1, total: 12 });
     assert.strictEqual(els['pm-listen-word'].textContent, second.we || second.s, 'deck follows the native index');
     assert.strictEqual(els['pm-listen-ex-target'].textContent, second.s, 'example follows too');
-    assert.ok(/^2 \/ 12 · bài \d+\/\d+ · thuộc \d+\/\d+$/.test(els['pm-listen-counter'].textContent),
-      'counter follows the native index: ' + els['pm-listen-counter'].textContent);
+    assert.ok(/^Mục \d+\/12$/.test(els['pm-listen-counter'].textContent),
+      'item counter only in listening: ' + els['pm-listen-counter'].textContent);
     // A late state after the screen closed must not repaint it.
     els['pm-listen-close'].dispatch('click');
     native.handler({ status: 'playing', index: 5, total: 12 });
@@ -911,7 +913,7 @@ async function batchTests() {
     const due60 = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
     assert.strictEqual(rec.due, due60, 'skip is due in 60 days');
     assert.strictEqual(win.Pimsleur.session().results[id0], true, 'skip counts as correct');
-    assert.ok(els['pm-counter'].textContent.startsWith('2 /'), 'skip advances');
+    assert.ok(els['pm-counter'].textContent.startsWith('Mục 2/'), 'skip advances');
     for (let g = 0; g < 30 && els['pm-done'].classList.contains('hidden'); g++) {
       const cur = win.Pimsleur.session();
       if (!cur || !cur.queue[cur.pos]) break;
@@ -1118,7 +1120,7 @@ async function batchTests() {
     assert.ok(els['pm-start'].textContent.includes('Học tiếp'), 'resume offered: ' + els['pm-start'].textContent);
     els['pm-start'].dispatch('click');
     await wait(10);
-    assert.ok(els['pm-counter'].textContent.startsWith('3 /'), 'resumed at item 3: ' + els['pm-counter'].textContent);
+    assert.ok(els['pm-counter'].textContent.startsWith('Mục 3/'), 'resumed at item 3: ' + els['pm-counter'].textContent);
     console.log('OK  language switch keeps the previous pair progress');
   }
 
@@ -1188,7 +1190,7 @@ async function batchTests() {
     els['pm-continue'].dispatch('click'); // would jump to the sentence
     await wait(10);
     assert.ok(els['pm-answer'].classList.contains('hidden'), 'answer still hidden');
-    assert.ok(els['pm-counter'].textContent.startsWith('1 /'), 'still on the same item');
+    assert.ok(els['pm-counter'].textContent.startsWith('Mục 1/'), 'still on the same item');
     assert.strictEqual(els['pm-cue'].textContent, cue, 'cue unchanged');
     await wait(3300); // the silence timer fires naturally
     assert.ok(!els['pm-answer'].classList.contains('hidden'), 'silence reveals the current answer');
@@ -1309,12 +1311,15 @@ async function batchTests() {
     const firstDeck = deck();
     const queueLen = win.Pimsleur.session().queue.length;
     const posBefore = win.Pimsleur.session().pos;
+    assert.strictEqual(els['pm-listen-block-prev'].disabled, true, 'no previous sitting at the first');
+    assert.strictEqual(els['pm-listen-block-next'].disabled, false, 'next sitting available');
     els['pm-listen-block-next'].dispatch('click');
     assert.strictEqual(win.Pimsleur.listenIndex(), 0, 'block jump restarts at the sitting start');
+    assert.strictEqual(els['pm-listen-block-prev'].disabled, false, 'previous sitting now available');
     const nextDeck = deck();
     assert.notStrictEqual(nextDeck, firstDeck, 'block next shows the next sitting: ' + firstDeck + ' -> ' + nextDeck);
-    assert.ok(/ · bài \d+\/\d+ · thuộc \d+\/\d+$/.test(els['pm-listen-counter'].textContent),
-      'overall progress in the listening counter: ' + els['pm-listen-counter'].textContent);
+    assert.ok(/^Mục \d+\/12$/.test(els['pm-listen-counter'].textContent),
+      'block jump keeps the item counter: ' + els['pm-listen-counter'].textContent);
     assert.strictEqual(win.Pimsleur.session().queue.length, queueLen, 'study session untouched');
     assert.strictEqual(win.Pimsleur.session().pos, posBefore, 'study position untouched');
     els['pm-listen-block-prev'].dispatch('click');
@@ -1336,7 +1341,7 @@ async function batchTests() {
       ['pm-listen-next', 'Câu sau', 'next'],
       ['pm-listen-block-prev', 'Bài trước', 'block-prev'],
       ['pm-listen-block-next', 'Bài sau', 'block-next'],
-      ['pm-continue', 'Câu tiếp', 'arrow'],
+      ['pm-continue', 'Tiếp tục', 'arrow'],
       ['pm-reveal', 'Xem đáp án', 'eye'],
       ['pm-right', 'Nói được', 'check'],
       ['pm-wrong', 'Chưa được', 'x'],
@@ -1351,6 +1356,75 @@ async function batchTests() {
       assert.ok(button.includes('<use href="#i-' + icon + '"/>'), id + ' uses the SVG icon i-' + icon);
     }
     console.log('OK  controls are SVG icons with words in aria-labels');
+  }
+
+  // Clarity pass: no emoji in the main screens, and the self-assessment
+  // buttons say what they mean instead of showing only a symbol.
+  {
+    const html = fs.readFileSync(path.join(WWW, 'index.html'), 'utf8');
+    const start = html.indexOf('<section id="pimsleur-screen"');
+    const main = html.slice(start, html.indexOf('</section>', start));
+    const emoji = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{2699}\u{26A0}\u{FE0F}]/u;
+    const found = main.match(emoji);
+    assert.strictEqual(found, null, 'no emoji in the main screens: ' + (found && found[0]));
+    for (const [id, label] of [['pm-wrong', 'Chưa được'], ['pm-hard', 'Gần đúng'], ['pm-right', 'Nói được']]) {
+      const from = html.indexOf('id="' + id + '"');
+      const button = html.slice(from, html.indexOf('</button>', from));
+      assert.ok(button.includes('<span>' + label + '</span>'), id + ' shows the word, not only the icon');
+    }
+    assert.ok(/id="pm-advanced" class="hidden"/.test(html), 'advanced reading options start collapsed');
+    assert.ok(html.includes('id="pm-advanced-toggle"'), 'advanced toggle exists');
+    assert.ok(html.includes('Bạn nói được không?'), 'the grade question is phrased plainly');
+    console.log('OK  main screens use words + SVG icons; advanced options collapsed');
+  }
+
+  // Settings: the advanced reading options open and close explicitly, and
+  // reopening settings always starts collapsed again.
+  {
+    const { win, els } = buildSandbox();
+    await wait(80);
+    for (let i = 0; i < 150 && els['pm-home'].classList.contains('hidden'); i++) await wait(20);
+    els['pm-settings-open'].dispatch('click');
+    assert.ok(els['pm-advanced'].classList.contains('hidden'), 'advanced starts collapsed');
+    assert.strictEqual(els['pm-advanced-toggle'].attrs['aria-expanded'], 'false');
+    els['pm-advanced-toggle'].dispatch('click');
+    assert.ok(!els['pm-advanced'].classList.contains('hidden'), 'advanced opens');
+    assert.strictEqual(els['pm-advanced-toggle'].attrs['aria-expanded'], 'true');
+    els['pm-advanced-toggle'].dispatch('click');
+    assert.ok(els['pm-advanced'].classList.contains('hidden'), 'advanced closes again');
+    els['pm-advanced-toggle'].dispatch('click');
+    els['pm-settings-close'].dispatch('click');
+    els['pm-settings-open'].dispatch('click');
+    assert.ok(els['pm-advanced'].classList.contains('hidden'), 'reopening settings starts collapsed');
+    els['pm-settings-close'].dispatch('click');
+    console.log('OK  advanced reading options are collapsed by default and toggle');
+  }
+
+  // The study screen says what to do, keeps the counter item-only, and only
+  // asks for a self-grade after a sentence.
+  {
+    const { win, els } = buildSandbox();
+    await wait(80);
+    for (let i = 0; i < 150 && els['pm-home'].classList.contains('hidden'); i++) await wait(20);
+    els['pm-safety-ok'].dispatch('click');
+    els['pm-start'].dispatch('click');
+    await wait(20);
+    assert.ok(els['pm-counter'].textContent.startsWith('Mục 1/'), els['pm-counter'].textContent);
+    assert.ok(!els['pm-counter'].textContent.includes('thuộc'), 'no repeated overall progress in the step');
+    assert.strictEqual(els['pm-hint'].textContent, 'Nghe và nhắc lại từ');
+    assert.strictEqual(els['pm-mic-label'].textContent, 'Nói thử');
+    assert.ok(els['pm-grade-q'].classList.contains('hidden'), 'no grade question at the word stage');
+    els['pm-reveal'].dispatch('click');
+    els['pm-continue'].dispatch('click');
+    await wait(20);
+    assert.strictEqual(els['pm-hint'].textContent, 'Nghe và nhắc lại câu');
+    els['pm-reveal'].dispatch('click');
+    assert.ok(!els['pm-grade-q'].classList.contains('hidden'), 'sentence asks: bạn nói được không?');
+    els['pm-right'].dispatch('click');
+    await wait(20);
+    assert.ok(els['pm-counter'].textContent.startsWith('Mục 2/'), 'grade advances to the next item: ' + els['pm-counter'].textContent);
+    els['pm-quit'].dispatch('click');
+    console.log('OK  study screen guides the learner; grade question only for sentences');
   }
 
   // The sleep deadline survives pause/play: resuming after it must not extend it.
@@ -1401,15 +1475,15 @@ async function batchTests() {
       counter: (els['pm-listen-counter'].textContent || '').split(' · ')[0],
       index: list.findIndex((e) => (e.item.we || e.item.s) === els['pm-listen-word'].textContent),
     });
-    assert.strictEqual(deck().counter, '1 / ' + total, 'starts on the first item');
+    assert.strictEqual(deck().counter, 'Mục 1/' + total, 'starts on the first item');
     assert.doesNotThrow(() => els['pm-listen-prev'].dispatch('click'), 'prev wraps without error');
-    assert.strictEqual(deck().counter, total + ' / ' + total, 'prev from the first wraps to the last');
+    assert.strictEqual(deck().counter, 'Mục ' + total + '/' + total, 'prev from the first wraps to the last');
     assert.strictEqual(deck().index, total - 1, 'deck shows the last item');
     assert.doesNotThrow(() => els['pm-listen-next'].dispatch('click'), 'next wraps without error');
-    assert.strictEqual(deck().counter, '1 / ' + total, 'next from the last wraps to the first');
+    assert.strictEqual(deck().counter, 'Mục 1/' + total, 'next from the last wraps to the first');
     assert.strictEqual(deck().index, 0, 'deck shows the first item');
     els['pm-listen-next'].dispatch('click');
-    assert.strictEqual(deck().counter, '2 / ' + total, 'next moves forward');
+    assert.strictEqual(deck().counter, 'Mục 2/' + total, 'next moves forward');
     assert.strictEqual(deck().index, 1, 'deck follows next');
     els['pm-listen-prev'].dispatch('click');
     assert.strictEqual(deck().index, 0, 'prev moves back');

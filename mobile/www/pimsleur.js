@@ -243,9 +243,9 @@
     });
     return n;
   }
-  function overallLine(lessonIndex) {
-    return "bài " + (lessonIndex + 1) + "/" + totalLessons()
-      + " · thuộc " + learnedCount() + "/" + poolTotal();
+  // Vietnamese thousands separator for the big overall numbers (12000 -> 12.000).
+  function groupNum(n) {
+    return String(Math.max(0, Math.floor(n || 0))).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
   }
   function levelOf(rank) {
     if (rank < 2000) return "A1";
@@ -291,18 +291,19 @@
 
   function cacheEls() {
     var ids = ["pimsleur-screen", "pm-safety", "pm-safety-ok", "pm-sound",
-      "pm-loading", "pm-error", "pm-retry", "pm-home", "pm-kicker", "pm-title",
+      "pm-loading", "pm-error", "pm-retry", "pm-home", "pm-kicker", "pm-title", "pm-home-sub",
       "pm-progress-wrap", "pm-progress-bar", "pm-ring-fg", "pm-overall-text", "pm-today", "pm-streak", "pm-start", "pm-listen",
       "pm-known",
       "pm-settings", "pm-settings-open", "pm-settings-close", "pm-base", "pm-target",
       "pm-speed", "pm-batch", "pm-reads-secondary", "pm-reads-primary", "pm-read-order", "pm-theme", "pm-mic-toggle", "pm-reset",
-      "pm-step", "pm-counter", "pm-quit", "pm-cue-wrap", "pm-cue",
-      "pm-silence", "pm-count", "pm-mic",
+      "pm-advanced", "pm-advanced-toggle",
+      "pm-step", "pm-counter", "pm-quit", "pm-cue-wrap", "pm-cue", "pm-hint",
+      "pm-silence", "pm-count", "pm-mic", "pm-mic-label",
       "pm-mic-note", "pm-mic-input", "pm-reveal", "pm-answer", "pm-answer-text",
-      "pm-continue", "pm-grade", "pm-right", "pm-hard", "pm-wrong", "pm-skip",
+      "pm-continue", "pm-grade", "pm-grade-q", "pm-right", "pm-hard", "pm-wrong", "pm-skip",
       "pm-done", "pm-done-title", "pm-done-sub",
       "pm-score-num", "pm-next", "pm-again", "pm-home-btn",
-      "pm-listen-screen", "pm-listen-counter", "pm-listen-close",
+      "pm-listen-screen", "pm-listen-counter", "pm-listen-close", "pm-listen-block-label",
       "pm-listen-word", "pm-listen-meaning", "pm-listen-prev", "pm-listen-toggle",
       "pm-listen-block-prev", "pm-listen-block-next",
       "pm-listen-next", "pm-listen-speed", "pm-listen-sleep",
@@ -474,7 +475,10 @@
     try { return window.localStorage.getItem("dict_pimsleur_muted") !== "1"; } catch (e) { return true; }
   }
   function syncSound() {
-    if (els["pm-sound"]) els["pm-sound"].textContent = soundEnabled() ? "🔊" : "🔇";
+    if (!els["pm-sound"]) return;
+    var on = soundEnabled();
+    setIcon(els["pm-sound"], on ? "sound" : "muted");
+    if (els["pm-sound"].setAttribute) els["pm-sound"].setAttribute("aria-label", on ? "Tắt âm thanh" : "Bật âm thanh");
   }
   function speak(text, lang, speed) {
     if (!soundEnabled() || !window.TTS || !window.TTS.speak) return Promise.resolve(false);
@@ -526,27 +530,27 @@
     var level = n.queue.length ? n.queue[0].item.level : "A1";
     var stats = dailyStats();
     var span = n.lessonIndex + 1 + (n.lessonCount > 1 ? "–" + (n.lessonIndex + n.lessonCount) : "");
+    var minutes = Math.max(1, Math.round(dailyTarget() * 2 / 3));
     text(els["pm-kicker"], "BÀI " + span + " · " + level);
-    text(els["pm-title"], dailyTarget() + " từ và câu hôm nay");
-    text(els["pm-today"], "Hôm nay: " + Math.min(dailyTarget(), stats.done) + "/" + dailyTarget()
-      + " · thuộc " + learnedCount() + "/" + poolTotal());
+    text(els["pm-title"], "Bài học hôm nay");
+    text(els["pm-home-sub"], dailyTarget() + " mục · khoảng " + minutes + " phút");
+    text(els["pm-today"], "Hôm nay " + Math.min(dailyTarget(), stats.done) + "/" + dailyTarget());
     // Overall ring: learned items over the whole pool (dashoffset 0 = full).
     var ring = els["pm-ring-fg"], overall = learnedCount(), pool = poolTotal();
     if (ring && ring.setAttribute) {
       var CIRC = 100.53; // 2 * pi * r, r = 16
       ring.setAttribute("stroke-dashoffset", String(Math.round((1 - (pool ? overall / pool : 0)) * CIRC * 100) / 100));
     }
-    text(els["pm-overall-text"], "Đã thuộc " + overall + "/" + pool);
+    text(els["pm-overall-text"], "Đã thuộc " + groupNum(overall) + "/" + groupNum(pool)
+      + " từ · Bài " + groupNum(n.lessonIndex + 1) + "/" + groupNum(totalLessons()));
     text(els["pm-streak"], "Chuỗi " + stats.streak + " ngày");
     width(els["pm-progress-bar"], Math.min(100, Math.round(stats.done / dailyTarget() * 100)));
     var resume = progress.resume && progress.resume.lessonIndex === n.lessonIndex ? progress.resume : null;
     if (els["pm-start"]) els["pm-start"].textContent = resume
-      ? "Học tiếp bài " + span + " (mục " + Math.min(resume.pos + 1, resume.queue.length) + "/" + resume.queue.length + ") →"
-      : "Bắt đầu bài " + span + " →";
+      ? "Học tiếp (mục " + Math.min(resume.pos + 1, resume.queue.length) + "/" + resume.queue.length + ")"
+      : "Bắt đầu học";
     if (els["pm-known"]) {
-      els["pm-known"].textContent = n.lessonCount > 1
-        ? "Đã thuộc các bài này · sang bài tiếp →"
-        : "Đã thuộc bài này · sang bài tiếp →";
+      els["pm-known"].textContent = "Đã biết bài này? Bỏ qua bài";
       show(els["pm-known"], n.lessonIndex < maxLessonStart());
     }
   }
@@ -589,6 +593,12 @@
     return true;
   }
   function visible(el) { return !!el && !el.classList.contains("hidden"); }
+  function setAdvanced(open) {
+    show(els["pm-advanced"], open);
+    if (els["pm-advanced-toggle"] && els["pm-advanced-toggle"].setAttribute) {
+      els["pm-advanced-toggle"].setAttribute("aria-expanded", open ? "true" : "false");
+    }
+  }
   function openSettings() {
     if (!setSettingsState("open")) return; // already open
     var listenOpen = visible(els["pm-listen-screen"]);
@@ -604,6 +614,7 @@
     show(els["pm-done"], false);
     show(els["pm-listen-screen"], false);
     show(els["pm-settings"], true);
+    setAdvanced(false); // advanced reading options start collapsed
     syncSettings();
   }
   function closeSettings() {
@@ -726,18 +737,19 @@
     if (session.stage === 0 && !hasWordStage(q)) session.stage = 1;
     var isWord = session.stage === 0;
     setPhase(PHASE.CUE);
-    text(els["pm-counter"], (session.pos + 1) + " / " + session.queue.length
-      + (q.retry ? " · nhắc lại" : q.review ? " · ôn lại" : "")
-      + " · " + overallLine(session.lessonIndex));
+    text(els["pm-counter"], "Mục " + (session.pos + 1) + "/" + session.queue.length
+      + (q.retry ? " · nhắc lại" : q.review ? " · ôn lại" : ""));
+    text(els["pm-hint"], isWord ? "Nghe và nhắc lại từ" : "Nghe và nhắc lại câu");
     fitText(els["pm-cue"], stageCue(q));
     fitText(els["pm-answer-text"], stageAnswer(q));
     text(els["pm-mic-note"], "");
-    if (els["pm-mic"]) els["pm-mic"].textContent = "🎤 Nói thử";
+    text(els["pm-mic-label"], "Nói thử");
     show(els["pm-mic"], micEnabled());
     show(els["pm-cue-wrap"], true);
     show(els["pm-silence"], false);
     show(els["pm-answer"], false);
     show(els["pm-continue"], false);
+    show(els["pm-grade-q"], false);
     show(els["pm-grade"], true);
     if (window.TTS && window.TTS.cancel) { try { window.TTS.cancel(); } catch (e) {} }
     speakThen(stageCue(q), baseLang(), practiceSpeed(), function () { enterSilence(flowToken); }, 2400);
@@ -815,8 +827,9 @@
     playAt(0);
     var isWord = session.stage === 0;
     show(els["pm-grade"], !isWord);
+    show(els["pm-grade-q"], !isWord);
     show(els["pm-continue"], isWord);
-    if (micMatched) toast("🎤 Nghe đúng — bạn nói ổn!");
+    if (micMatched) toast("Mic nghe đúng — bạn nói ổn!");
   }
   function continueStage() {
     if (!session || session.phase !== "answer" || session.stage !== 0) return;
@@ -1038,7 +1051,11 @@
     if (!list.length) return;
     var idx = listening.index % list.length;
     var it = list[idx].item;
-    text(els["pm-listen-counter"], (idx + 1) + " / " + list.length + " · " + overallLine(listening.blockStart));
+    text(els["pm-listen-counter"], "Mục " + (idx + 1) + "/" + list.length);
+    text(els["pm-listen-block-label"], "Bài " + (listening.blockStart + 1));
+    var blockStep = Math.max(1, batchSize());
+    if (els["pm-listen-block-prev"]) els["pm-listen-block-prev"].disabled = listening.blockStart <= 0;
+    if (els["pm-listen-block-next"]) els["pm-listen-block-next"].disabled = listening.blockStart + blockStep > maxLessonStart();
     fillListenDeck(it);
     showListenLine("");
     if (els["pm-listen-toggle"]) {
@@ -1272,6 +1289,7 @@
     click("pm-retry", function () { boot(); });
     click("pm-settings-open", openSettings);
     click("pm-settings-close", closeSettings);
+    click("pm-advanced-toggle", function () { setAdvanced(!visible(els["pm-advanced"])); });
     click("pm-reset", resetProgress);
     function bindPref(id, key, evt) {
       var el = els[id];
@@ -1374,7 +1392,7 @@
             text(els["pm-listen-meaning"], st.meaning);
           }
           if (st.stepText) showListenLine(st.stepText);
-          if (st.total) text(els["pm-listen-counter"], ((st.index || 0) + 1) + " / " + st.total + " · " + overallLine(listening.blockStart));
+          if (st.total) text(els["pm-listen-counter"], "Mục " + ((st.index || 0) + 1) + "/" + st.total);
           if (st.status) {
             var want = (st.status === "playing" || st.status === "loading") ? "playing" : "paused";
             setListenState(want); // idle -> paused is rejected (never started)
