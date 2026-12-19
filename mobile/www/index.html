@@ -740,7 +740,7 @@
       padding: 0.8rem 0; border-bottom: 1px solid var(--line); color: var(--text);
       font-size: 0.95rem; text-align: left; }
     .pm-row input[type="checkbox"] { width: 1.4rem; height: 1.4rem; }
-    #pm-settings .pm-link { margin-top: 1rem; }
+    #pm-reset { margin-top: 1rem; }
     .pm-today-row { display: flex; justify-content: space-between; gap: 1rem;
       color: var(--sub); font-size: 0.82rem; margin: 0.2rem 0 0.35rem; }
     #pm-listen-screen .pm-primary { flex: 2; }
@@ -807,6 +807,15 @@
       color: var(--sub); font-size: 0.82rem; }
     .pm-chip select { background: var(--card); border: 1px solid var(--line);
       color: var(--text); border-radius: 99px; padding: 0.35rem 0.6rem; font: inherit; }
+    .pm-voice-note { text-align: left; margin: 0.2rem 0 0; font-size: 0.8rem; }
+    .pm-voice-sys { margin-top: 0.4rem; font-size: 0.8rem; }
+    .pm-preview { margin: 0.9rem 0 0.3rem; padding: 0.7rem 0.8rem;
+      border: 1px solid var(--line); border-radius: 0.8rem; text-align: left; }
+    .pm-preview-line { font-size: 0.82rem; color: var(--text); line-height: 1.5; }
+    .pm-preview-line + .pm-preview-line { margin-top: 0.25rem; }
+    .pm-preview-note { color: var(--sub); font-size: 0.76rem; margin: 0.45rem 0 0.6rem; }
+    .pm-preview-play { width: 100%; min-height: 2.6rem; font-size: 0.9rem;
+      display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem; }
     @media (prefers-reduced-motion: reduce) {
       .pm-dot { animation: none; }
       .pm-advanced-toggle .pm-ico { transition: none; }
@@ -916,6 +925,12 @@
             <option value="1.15">Nhanh</option>
           </select>
         </label>
+        <label class="pm-row" id="pm-voice-row">Giọng chuẩn
+          <select id="pm-voice" aria-label="Giọng chuẩn"></select>
+        </label>
+        <div id="pm-voice-note" class="pm-sub pm-voice-note hidden"></div>
+        <button id="pm-voice-sys" class="pm-link pm-voice-sys" type="button">Mở cài đặt giọng máy</button>
+        <div class="pm-section-label">Học</div>
         <label class="pm-row">Nói thử bằng mic
           <input id="pm-mic-toggle" type="checkbox" checked>
         </label>
@@ -924,7 +939,7 @@
           <svg class="pm-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-chevron"/></svg>
         </button>
         <div id="pm-advanced" class="hidden">
-          <label class="pm-row">Đáp án đọc mấy lần
+          <label class="pm-row"><span id="pm-reads-secondary-label">Đáp án đọc mấy lần</span>
             <select id="pm-reads-secondary" aria-label="Số lần đọc đáp án">
               <option value="1">1 lần</option>
               <option value="2">2 lần</option>
@@ -933,7 +948,7 @@
               <option value="5">5 lần</option>
             </select>
           </label>
-          <label class="pm-row">Nghĩa đọc mấy lần
+          <label class="pm-row"><span id="pm-reads-primary-label">Nghĩa đọc mấy lần</span>
             <select id="pm-reads-primary" aria-label="Số lần đọc nghĩa">
               <option value="0">Không đọc</option>
               <option value="1" selected>1 lần · chuẩn</option>
@@ -960,6 +975,13 @@
               <option value="10">120 mục</option>
             </select>
           </label>
+          <div class="pm-preview">
+            <div id="pm-preview-study" class="pm-preview-line"></div>
+            <div id="pm-preview-listen" class="pm-preview-line"></div>
+            <p class="pm-preview-note">Lần đọc đầu và cuối dùng giọng chuẩn · áp dụng ngay cho cả Học và Nghe.</p>
+            <button id="pm-preview-play" class="pm-secondary pm-preview-play" type="button" aria-label="Nghe thử nhịp đọc"><svg class="pm-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-play"/></svg> Nghe thử</button>
+          </div>
+          <button id="pm-read-defaults" class="pm-link" type="button">Về mặc định</button>
         </div>
         <div class="pm-section-label">Khác</div>
         <label class="pm-row">Giao diện

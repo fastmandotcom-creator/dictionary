@@ -51,6 +51,9 @@ const IDS = [
   'pm-settings', 'pm-settings-open', 'pm-settings-close', 'pm-base', 'pm-target', 'pm-speed', 'pm-batch', 'pm-theme',
   'pm-mic-toggle', 'pm-reset', 'pm-retry',
   'pm-advanced', 'pm-advanced-toggle',
+  'pm-voice-row', 'pm-voice', 'pm-voice-note', 'pm-voice-sys',
+  'pm-reads-secondary-label', 'pm-reads-primary-label',
+  'pm-preview-study', 'pm-preview-listen', 'pm-preview-play', 'pm-read-defaults',
   'pm-step', 'pm-counter', 'pm-quit', 'pm-cue-wrap', 'pm-cue', 'pm-hint',
   'pm-silence', 'pm-count', 'pm-mic', 'pm-mic-label',
   'pm-mic-note', 'pm-mic-input', 'pm-reveal', 'pm-answer', 'pm-answer-text',
@@ -240,7 +243,8 @@ async function main() {
   assert.strictEqual(els['pm-listen-word'].textContent, firstListen.we || firstListen.s, 'target text shown');
   assert.ok(els['pm-listen-ex-target'].textContent, 'target example shown');
   assert.ok(els['pm-listen-ex-base'].textContent, 'base example shown');
-  assert.ok(els['pm-listen-meaning'].classList.contains('pm-listen-active'), 'spoken row highlighted');
+  assert.ok(els['pm-listen-word'].classList.contains('pm-listen-active'),
+    'spoken row highlighted (the answer comes first by default)');
   // settings must return to the listening screen, not to home
   els['pm-settings-open'].dispatch('click');
   assert.ok(!els['pm-settings'].classList.contains('hidden'), 'settings open from listening');
@@ -250,8 +254,9 @@ async function main() {
   await wait(3600);
   const listenWordReads = listenSpoken.filter((c) => c.text === (firstListen.we || firstListen.s));
   assert.ok(listenWordReads.length >= 3, 'word read 3 times: ' + JSON.stringify(listenSpoken.slice(0, 6)));
-  assert.deepStrictEqual(listenWordReads.slice(0, 3).map((c) => c.lang), [listenStd, listenVariant, listenStd],
-    'listen: standard -> variant -> standard: ' + JSON.stringify(listenWordReads.slice(0, 3)));
+  // The settings round-trip restarts the chain, so check the last full pass.
+  assert.deepStrictEqual(listenWordReads.slice(-3).map((c) => c.lang), [listenStd, listenVariant, listenStd],
+    'listen: standard -> variant -> standard: ' + JSON.stringify(listenWordReads.slice(-3)));
   els['pm-listen-close'].dispatch('click');
   console.log('OK  listening shows the current line + standard/variant/standard reads');
 
@@ -698,7 +703,8 @@ async function batchTests() {
     await wait(10);
     assert.strictEqual(win.Pimsleur.listenPhase(), 'playing', 'native listening starts');
     assert.strictEqual(native.payload.config.targetRepeat, 3, 'native repeat = configured answer reads');
-    assert.strictEqual(native.payload.config.finalPrimary, true, 'native closes with the meaning');
+    assert.strictEqual(native.payload.config.primaryRepeat, 1, 'native reads the meaning as configured');
+    assert.strictEqual(native.payload.config.order, 'target_first', 'default order: answer first');
     assert.ok(native.handler, 'onState handler registered');
     const second = win.Pimsleur.session().queue[1].item;
     native.handler({ status: 'playing', index: 1, total: 12 });
@@ -1244,11 +1250,12 @@ async function batchTests() {
     pending[0].resolve();
     await wait(950);
     assert.strictEqual(pending.length, 2, 'chain speaks step 1');
-    assert.strictEqual(pending[1].speed, 1, 'default speed');
+    assert.strictEqual(pending[1].speed, 0.75, 'the second read is slower');
     els['pm-listen-speed'].value = '0.85';
     els['pm-listen-speed'].dispatch('change');
     await wait(5);
     assert.strictEqual(pending.length, 3, 'chain restarted immediately');
+    assert.strictEqual(pending[2].speed, 0.85, 'the new speed applies');
     assert.ok(cancels >= 1, 'the old utterance was cancelled');
     pending[1].resolve(); // in-flight utterance of the old chain
     await wait(1100);
@@ -1256,7 +1263,7 @@ async function batchTests() {
     pending[2].resolve();
     await wait(950);
     assert.strictEqual(pending.length, 4, 'new chain continues');
-    assert.strictEqual(pending[3].speed, 0.85, 'the new speed applies');
+    assert.ok(Math.abs(pending[3].speed - 0.85 * 0.75) < 1e-9, 'repeats stay slower at the new speed');
     console.log('OK  speed change restarts the chain at the new speed');
   }
 
@@ -1398,6 +1405,72 @@ async function batchTests() {
     assert.ok(els['pm-advanced'].classList.contains('hidden'), 'reopening settings starts collapsed');
     els['pm-settings-close'].dispatch('click');
     console.log('OK  advanced reading options are collapsed by default and toggle');
+  }
+
+  // Reading settings: shared speed, live preview, standard voice, reset.
+  {
+    const { win, els } = buildSandbox();
+    await wait(80);
+    for (let i = 0; i < 150 && els['pm-home'].classList.contains('hidden'); i++) await wait(20);
+    els['pm-settings-open'].dispatch('click');
+    assert.ok(els['pm-reads-secondary-label'].textContent.includes('đọc mấy lần'),
+      'answer label names the count: ' + els['pm-reads-secondary-label'].textContent);
+    assert.ok(els['pm-reads-primary-label'].textContent.includes('đọc mấy lần'),
+      'meaning label names the count: ' + els['pm-reads-primary-label'].textContent);
+    els['pm-advanced-toggle'].dispatch('click');
+    assert.strictEqual(els['pm-preview-study'].textContent, 'Học: từ (thường) → từ (chậm) → từ (chậm hơn) → nghĩa');
+    assert.strictEqual(els['pm-preview-listen'].textContent, 'Nghe: từ (thường) → từ (chậm) → từ (chậm hơn) → nghĩa → câu ví dụ');
+    els['pm-reads-secondary'].value = '2';
+    els['pm-reads-secondary'].dispatch('change');
+    assert.strictEqual(els['pm-preview-study'].textContent, 'Học: từ (thường) → từ (chậm) → nghĩa',
+      'preview follows the count: ' + els['pm-preview-study'].textContent);
+    els['pm-read-order'].value = 'primary_first';
+    els['pm-read-order'].dispatch('change');
+    assert.strictEqual(els['pm-preview-study'].textContent, 'Học: nghĩa → từ (thường) → từ (chậm)',
+      'preview follows the order: ' + els['pm-preview-study'].textContent);
+    // One speed preference: both views stay in sync.
+    els['pm-speed'].value = '0.85';
+    els['pm-speed'].dispatch('change');
+    assert.strictEqual(els['pm-listen-speed'].value, '0.85', 'listening follows the settings speed');
+    els['pm-listen-speed'].value = '1.15';
+    els['pm-listen-speed'].dispatch('change');
+    assert.strictEqual(els['pm-speed'].value, '1.15', 'settings follows the listening speed');
+    assert.strictEqual(win.localStorage.getItem('dict_pimsleur_speed'), '1.15', 'one stored speed');
+    // The standard voice is remembered per target language.
+    els['pm-voice'].value = 'en-GB';
+    els['pm-voice'].dispatch('change');
+    assert.strictEqual(win.Pimsleur.standardVoiceLang('en'), 'en-GB', 'picked standard voice');
+    // Reset restores the whole reading group.
+    els['pm-read-defaults'].dispatch('click');
+    assert.strictEqual(els['pm-reads-secondary'].value, '3');
+    assert.strictEqual(els['pm-reads-primary'].value, '1');
+    assert.strictEqual(els['pm-read-order'].value, 'secondary_first');
+    assert.strictEqual(els['pm-preview-study'].textContent, 'Học: từ (thường) → từ (chậm) → từ (chậm hơn) → nghĩa');
+    els['pm-settings-close'].dispatch('click');
+    console.log('OK  reading settings: shared speed, live preview, voice, reset');
+  }
+
+  // The reading order drives passive listening too.
+  {
+    const { win, els } = buildSandbox();
+    await wait(80);
+    for (let i = 0; i < 150 && els['pm-home'].classList.contains('hidden'); i++) await wait(20);
+    assert.strictEqual(win.Pimsleur.nativeOrder(), 'target_first', 'default: answer first in the queue');
+    win.localStorage.setItem('dict_pimsleur_read_order', 'primary_first');
+    assert.strictEqual(win.Pimsleur.nativeOrder(), 'base_first', 'meaning first when configured');
+    await win.Pimsleur.boot();
+    els['pm-safety-ok'].dispatch('click');
+    const spoken = [];
+    win.TTS.speak = (text, lang, opts) => { spoken.push({ text, lang }); return Promise.resolve({ ok: true }); };
+    win.TTS.cancel = () => {};
+    els['pm-listen'].dispatch('click');
+    const item = win.Pimsleur.session().queue[0].item;
+    assert.strictEqual(spoken[0].text, item.wv || item.h, 'meaning first when configured');
+    assert.strictEqual(spoken[0].lang, 'vi', 'meaning is read in the base language');
+    assert.ok(els['pm-listen-meaning'].classList.contains('pm-listen-active'),
+      'meaning row highlighted first');
+    els['pm-listen-close'].dispatch('click');
+    console.log('OK  reading order applies to listening');
   }
 
   // The study screen says what to do, keeps the counter item-only, and only

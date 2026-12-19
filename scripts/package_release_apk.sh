@@ -71,7 +71,7 @@ Self-contained offline language learning app (no server, no account). One simple
 - **Chọn cặp ngôn ngữ** gốc/học trong Cài đặt (35 ngôn ngữ); tiến độ riêng từng cặp
 - Chấm 3 mức, **học tiếp giữa bài**, bỏ qua mục đã biết
 - **Tự động phát hiện bản mới** + cài đè ngay trong app (update-info.json, kiểm tra SHA-256)
-- Thống kê hôm nay + chuỗi ngày; cài đặt tốc độ đọc, nhịp đọc, giao diện sáng/tối, mic, đặt lại tiến độ
+- Thống kê hôm nay + chuỗi ngày; cài đặt tốc độ đọc, nhịp đọc (số lần đọc đáp án/nghĩa, thứ tự), chọn giọng chuẩn, giao diện sáng/tối, mic, đặt lại tiến độ
 - Ôn 1/3/7/16… tối đa 180 ngày, trộn câu cũ vào bài mới; mở bài khi đúng ≥80%; không cần bàn phím trong luồng học
 - Natural bilingual examples (lang/<base>.json + lang/<target>.json); không tải drills.json 22 MB khi mở
 - On-device microphone speech check (Android SpeechRecognizer + Web Speech fallback) — RECORD_AUDIO permission; audio is never uploaded

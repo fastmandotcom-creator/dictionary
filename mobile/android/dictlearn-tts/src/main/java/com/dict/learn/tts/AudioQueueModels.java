@@ -18,6 +18,9 @@ public final class AudioQueueModels {
     public static final String ORDER_BASE_FIRST = "base_first";
     public static final String ORDER_TARGET_FIRST = "target_first";
     public static final int DEFAULT_TARGET_REPEAT = 2;
+    public static final int DEFAULT_PRIMARY_REPEAT = 1;
+    public static final int MAX_TARGET_REPEAT = 5;
+    public static final int MAX_PRIMARY_REPEAT = 2;
 
     public static final String REPEAT_NONE = "none";
     public static final String REPEAT_ONE = "one";
@@ -38,20 +41,22 @@ public final class AudioQueueModels {
     public static float slowerRepeatSpeed(float speed) {
         return clampSpeed(speed * SLOWER_REPEAT_FACTOR);
     }
-    /** 1st read normal, 2nd at 0.75x, 3rd and later at 0.55x. */
-    public static float repeatSpeed(int pass, float speed) {
-        if (pass <= 0) return 0f; // 0 = inherit the track-level speed
-        return pass == 1 ? slowRepeatSpeed(speed) : slowerRepeatSpeed(speed);
+    /** 1st read normal, middle reads slow, last read slower (two reads: normal then slow). */
+    public static float readSpeed(int index, int count, float speed) {
+        if (index <= 0) return 0f; // 0 = inherit the track-level speed
+        if (index == count - 1) return count == 2 ? slowRepeatSpeed(speed) : slowerRepeatSpeed(speed);
+        return slowRepeatSpeed(speed);
     }
 
     /**
-     * Voice per shadow pass. With a canonical locale and 3+ passes the first
-     * and last read use it, so the learner ends on the standard pronunciation;
-     * the middle passes keep the item's world accent.
+     * Voice per read. The first and the last read use the canonical locale,
+     * so the learner always starts and ends on the standard pronunciation;
+     * the middle reads keep the item's world accent. With a single read it is
+     * both first and last, so it uses the canonical voice too.
      */
     public static String passLang(int pass, int count, String targetLang, String standardLang) {
         String std = safeTrim(standardLang);
-        if (std.isEmpty() || count < 3) return targetLang;
+        if (std.isEmpty()) return targetLang;
         return (pass == 0 || pass == count - 1) ? std : targetLang;
     }
 
@@ -177,8 +182,8 @@ public final class AudioQueueModels {
         public final String repeatMode;
         public final boolean includeDrills;
         public final boolean preferOffline;
-        /** Close the track with one more read of the primary meaning. */
-        public final boolean finalPrimary;
+        /** How many times the primary meaning is read per pair (0-2). */
+        public final int primaryRepeat;
 
         public AudioConfig(
             String preset,
@@ -199,7 +204,7 @@ public final class AudioQueueModels {
             boolean includeDrills,
             boolean preferOffline
         ) {
-            this(preset, order, targetRepeat, speed, repeatMode, includeDrills, preferOffline, false);
+            this(preset, order, targetRepeat, speed, repeatMode, includeDrills, preferOffline, DEFAULT_PRIMARY_REPEAT);
         }
 
         public AudioConfig(
@@ -210,7 +215,7 @@ public final class AudioQueueModels {
             String repeatMode,
             boolean includeDrills,
             boolean preferOffline,
-            boolean finalPrimary
+            int primaryRepeat
         ) {
             this.preset = normalizePreset(preset);
             this.order = normalizeOrder(order);
@@ -219,7 +224,7 @@ public final class AudioQueueModels {
             this.repeatMode = normalizeRepeatMode(repeatMode);
             this.includeDrills = includeDrills;
             this.preferOffline = preferOffline;
-            this.finalPrimary = finalPrimary;
+            this.primaryRepeat = clampPrimaryRepeat(primaryRepeat);
         }
 
         public static AudioConfig defaults() {
@@ -244,7 +249,13 @@ public final class AudioQueueModels {
 
     public static int clampTargetRepeat(int raw) {
         if (raw < 1) return 1;
-        if (raw > 3) return 3;
+        if (raw > MAX_TARGET_REPEAT) return MAX_TARGET_REPEAT;
+        return raw;
+    }
+
+    public static int clampPrimaryRepeat(int raw) {
+        if (raw < 0) return 0;
+        if (raw > MAX_PRIMARY_REPEAT) return MAX_PRIMARY_REPEAT;
         return raw;
     }
 
@@ -283,8 +294,10 @@ public final class AudioQueueModels {
 
     /**
      * Build ordered playback steps for one vocabulary item according to preset,
-     * language order (`base_first` default vs `target_first`), and target repeat count
-     * (default 2x so the learner absorbs meaning then shadows the foreign pronunciation).
+     * language order (`base_first` default vs `target_first`), target repeat
+     * count and primary-meaning repeat count. Each pair reads one group fully,
+     * then the other, so the same settings mean the same thing on every
+     * platform and the UI can preview the exact sequence.
      */
     public static List<UtteranceStep> buildSteps(AudioTrackItem item, AudioConfig config) {
         List<UtteranceStep> out = new ArrayList<>();
@@ -294,6 +307,7 @@ public final class AudioQueueModels {
         String preset = cfg.preset;
         String order = PRESET_TARGET_ONLY.equals(preset) ? ORDER_TARGET_FIRST : cfg.order;
         int repeatCount = cfg.targetRepeat;
+        int primaryCount = cfg.primaryRepeat;
         float speed = cfg.speed;
         boolean includePrimary = !PRESET_TARGET_ONLY.equals(preset);
 
@@ -309,6 +323,7 @@ public final class AudioQueueModels {
             item.targetLang,
             order,
             repeatCount,
+            primaryCount,
             speed,
             true,
             item.exTarget,
@@ -320,7 +335,8 @@ public final class AudioQueueModels {
             return out;
         }
 
-        // 2) Aligned bilingual example
+        // 2) Aligned bilingual example: one pass each, so it stays an example
+        // and does not double the length of every track.
         if (!item.exTarget.isEmpty()) {
             appendPairSteps(
                 out,
@@ -332,7 +348,8 @@ public final class AudioQueueModels {
                 "ex_target",
                 item.targetLang,
                 order,
-                repeatCount,
+                1,
+                1,
                 speed,
                 false,
                 item.exTarget,
@@ -358,6 +375,7 @@ public final class AudioQueueModels {
                         item.targetLang,
                         order,
                         repeatCount,
+                        primaryCount,
                         speed,
                         false,
                         "💼 " + d.target,
@@ -367,13 +385,6 @@ public final class AudioQueueModels {
                     added++;
                 }
             }
-        }
-        // 4) Optional closing read of the primary meaning, so the item ends on
-        // what it means (passive listening cadence).
-        if (cfg.finalPrimary && !item.meaning.isEmpty()) {
-            out.add(new UtteranceStep(
-                "meaning", item.meaning, item.baseLang, scalePause(1100L, speed), item.exTarget, item.exBase
-            ));
         }
         return out;
     }
@@ -389,6 +400,7 @@ public final class AudioQueueModels {
         String targetLang,
         String order,
         int repeatCount,
+        int primaryCount,
         float speed,
         boolean isWordBlock,
         String pairTarget,
@@ -397,51 +409,42 @@ public final class AudioQueueModels {
     ) {
         if (targetText.isEmpty()) return;
         boolean hasPrimary = !primaryText.isEmpty() && !primaryText.equalsIgnoreCase(targetText);
+        int repeats = Math.max(1, repeatCount);
+        int primaries = hasPrimary ? clampPrimaryRepeat(primaryCount) : 0;
         long repeatGap = scalePause(isWordBlock ? 750L : 700L, speed);
         long blockEnd = scalePause(isWordBlock ? 1250L : 1100L, speed);
         long afterPrimaryCue = scalePause(isWordBlock ? 650L : 550L, speed);
-        long recallBeforePrimary = scalePause(isWordBlock ? 1050L : 600L, speed);
-        // Lần lặp (từ lần thứ 2) của tiếng đang học phát chậm hơn để nghe kỹ
-        float slowRepeat = slowRepeatSpeed(speed);
+        long recallGap = scalePause(isWordBlock ? 1050L : 600L, speed);
+        boolean primaryFirst = ORDER_BASE_FIRST.equals(order);
 
-        if (!hasPrimary) {
-            for (int i = 0; i < repeatCount; i++) {
-                String role = i == 0 ? targetFirstRole : targetRepeatRole;
-                long pause = (i < repeatCount - 1) ? repeatGap : blockEnd;
-                float stepSpeed = repeatSpeed(i, speed);
-                out.add(new UtteranceStep(role, targetText, passLang(i, repeatCount, targetLang, standardLang), pause, pairTarget, pairBase, stepSpeed));
+        // Primary group, when it comes first: each read but the last leads into
+        // the target recall.
+        if (primaries > 0 && primaryFirst) {
+            for (int j = 0; j < primaries; j++) {
+                long pause = j == primaries - 1 ? recallGap : afterPrimaryCue;
+                out.add(new UtteranceStep(primaryRole, primaryText, primaryLang, pause, pairTarget, pairBase));
             }
-            return;
         }
 
-        if (ORDER_BASE_FIRST.equals(order)) {
-            out.add(new UtteranceStep(primaryRole, primaryText, primaryLang, afterPrimaryCue, pairTarget, pairBase));
-            for (int i = 0; i < repeatCount; i++) {
-                String role = i == 0 ? targetFirstRole : targetRepeatRole;
-                long pause = (i < repeatCount - 1) ? repeatGap : blockEnd;
-                float stepSpeed = repeatSpeed(i, speed);
-                out.add(new UtteranceStep(role, targetText, passLang(i, repeatCount, targetLang, standardLang), pause, pairTarget, pairBase, stepSpeed));
-            }
-            return;
-        }
-
-        // ORDER_TARGET_FIRST: test recognition/recall first, then anchor on remaining target repeats
-        if (repeatCount <= 1) {
-            out.add(new UtteranceStep(targetFirstRole, targetText, targetLang, recallBeforePrimary, pairTarget, pairBase));
-            out.add(new UtteranceStep(primaryRole, primaryText, primaryLang, blockEnd, pairTarget, pairBase));
-            return;
-        }
-
-        int preCount = repeatCount - 1;
-        for (int i = 0; i < preCount; i++) {
+        // Target group: first read at the configured speed, later reads slower;
+        // first and last read in the canonical voice.
+        for (int i = 0; i < repeats; i++) {
             String role = i == 0 ? targetFirstRole : targetRepeatRole;
-            long pause = (i < preCount - 1) ? repeatGap : recallBeforePrimary;
-            // lần 1 đọc thường; các lần sau (nếu repeat > 2) đọc chậm
-            float stepSpeed = repeatSpeed(i, speed);
-            out.add(new UtteranceStep(role, targetText, passLang(i, repeatCount, targetLang, standardLang), pause, pairTarget, pairBase, stepSpeed));
+            long pause;
+            if (i < repeats - 1) pause = repeatGap;
+            else pause = (primaries > 0 && !primaryFirst) ? recallGap : blockEnd;
+            out.add(new UtteranceStep(role, targetText,
+                passLang(i, repeats, targetLang, standardLang),
+                pause, pairTarget, pairBase, readSpeed(i, repeats, speed)));
         }
-        out.add(new UtteranceStep(primaryRole, primaryText, primaryLang, scalePause(550L, speed), pairTarget, pairBase));
-        out.add(new UtteranceStep(targetRepeatRole, targetText, passLang(repeatCount - 1, repeatCount, targetLang, standardLang), blockEnd, pairTarget, pairBase, repeatSpeed(repeatCount - 1, speed)));
+
+        // Primary group, when it comes after the target reads: it closes the pair.
+        if (primaries > 0 && !primaryFirst) {
+            for (int j = 0; j < primaries; j++) {
+                long pause = j == primaries - 1 ? blockEnd : afterPrimaryCue;
+                out.add(new UtteranceStep(primaryRole, primaryText, primaryLang, pause, pairTarget, pairBase));
+            }
+        }
     }
 
     private static String safeTrim(String s) {

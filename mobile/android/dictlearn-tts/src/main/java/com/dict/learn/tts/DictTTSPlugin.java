@@ -272,7 +272,7 @@ public class DictTTSPlugin extends Plugin {
     public void updateAudioConfig(PluginCall call) {
         AudioSnapshot cur = AudioLearningService.getLatestSnapshot();
         AudioConfig baseCfg = new AudioConfig(
-            cur.preset, cur.order, cur.targetRepeat, cur.speed, cur.repeatMode, cur.includeDrills, cur.preferOffline
+            cur.preset, cur.order, cur.targetRepeat, cur.speed, cur.repeatMode, cur.includeDrills, cur.preferOffline, cur.primaryRepeat
         );
         JSObject raw = call.getData();
         AudioConfig nextCfg = parseConfig(raw, baseCfg);
@@ -405,8 +405,11 @@ public class DictTTSPlugin extends Plugin {
         String repeatMode = raw.has("repeatMode") ? raw.getString("repeatMode", fallback.repeatMode) : fallback.repeatMode;
         boolean includeDrills = raw.has("includeDrills") ? raw.optBoolean("includeDrills", fallback.includeDrills) : fallback.includeDrills;
         boolean preferOffline = raw.has("preferOffline") ? raw.optBoolean("preferOffline", fallback.preferOffline) : fallback.preferOffline;
-        boolean finalPrimary = raw.has("finalPrimary") ? raw.optBoolean("finalPrimary", fallback.finalPrimary) : fallback.finalPrimary;
-        return new AudioConfig(preset, order, targetRepeat, speed, repeatMode, includeDrills, preferOffline, finalPrimary);
+        int primaryRepeat = fallback.primaryRepeat;
+        if (raw.has("primaryRepeat")) {
+            try { primaryRepeat = raw.getInt("primaryRepeat"); } catch (Throwable ignored) {}
+        }
+        return new AudioConfig(preset, order, targetRepeat, speed, repeatMode, includeDrills, preferOffline, primaryRepeat);
     }
 
     private JSObject snapshotToJS(AudioSnapshot s) {
@@ -428,6 +431,7 @@ public class DictTTSPlugin extends Plugin {
         o.put("preset", s.preset);
         o.put("order", s.order);
         o.put("targetRepeat", s.targetRepeat);
+        o.put("primaryRepeat", s.primaryRepeat);
         o.put("speed", s.speed);
         o.put("repeatMode", s.repeatMode);
         o.put("includeDrills", s.includeDrills);

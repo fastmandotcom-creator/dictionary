@@ -16,6 +16,7 @@ import java.util.List;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertTrue;
 
 public class DictTTSPluginUnitTest {
@@ -101,11 +102,11 @@ public class DictTTSPluginUnitTest {
         List<String> roles = new java.util.ArrayList<>();
         for (UtteranceStep step : steps) roles.add(step.role);
         assertEquals(
-            java.util.Arrays.asList("meaning", "word", "repeat", "repeat", "ex_base", "ex_target", "ex_target", "ex_target"),
+            java.util.Arrays.asList("meaning", "word", "repeat", "repeat", "ex_base", "ex_target"),
             roles
         );
-        assertEquals(AudioQueueModels.repeatSpeed(1, 1.0f), steps.get(2).speed, 0f);
-        assertEquals(AudioQueueModels.repeatSpeed(2, 1.0f), steps.get(3).speed, 0f);
+        assertEquals(AudioQueueModels.readSpeed(1, 3, 1.0f), steps.get(2).speed, 0f);
+        assertEquals(AudioQueueModels.readSpeed(2, 3, 1.0f), steps.get(3).speed, 0f);
         assertTrue("third pass is slower", steps.get(3).speed < steps.get(2).speed);
     }
 
@@ -122,31 +123,62 @@ public class DictTTSPluginUnitTest {
         }
         assertEquals(java.util.Arrays.asList("en-US", "en-GB", "en-US"), threeLangs);
 
-        // Without a canonical voice (or with fewer than 3 passes) nothing changes.
+        // Two reads: first and last coincide, so both use the canonical voice.
         AudioConfig two = new AudioConfig("deep", "base_first", 2, 1.0f, "none", false, false);
         List<String> twoLangs = new java.util.ArrayList<>();
         for (UtteranceStep s : AudioQueueModels.buildSteps(track, two)) {
             if ("word".equals(s.role) || "repeat".equals(s.role)) twoLangs.add(s.lang);
         }
-        assertEquals(java.util.Arrays.asList("en-GB", "en-GB"), twoLangs);
+        assertEquals(java.util.Arrays.asList("en-US", "en-US"), twoLangs);
+
+        // One read: it is both first and last.
+        AudioConfig one = new AudioConfig("deep", "base_first", 1, 1.0f, "none", false, false);
+        List<String> oneLangs = new java.util.ArrayList<>();
+        for (UtteranceStep s : AudioQueueModels.buildSteps(track, one)) {
+            if ("word".equals(s.role) || "repeat".equals(s.role)) oneLangs.add(s.lang);
+        }
+        assertEquals(java.util.Arrays.asList("en-US"), oneLangs);
     }
 
     @Test
-    public void buildSteps_finalPrimary_closesWithMeaning() {
+    public void buildSteps_primaryRepeat_readsMeaningInOrder() {
         AudioTrackItem track = new AudioTrackItem(
             "HELLO", "hello", "xin chào", "", "", "Hello there.", "Xin chào.",
             "en", "vi", java.util.Collections.emptyList()
         );
-        AudioConfig off = new AudioConfig("deep", "base_first", 2, 1.0f, "none", false, false, false);
-        List<UtteranceStep> none = AudioQueueModels.buildSteps(track, off);
-        assertEquals("ex_target", none.get(none.size() - 1).role);
+        // 0 reads: the meaning never plays.
+        AudioConfig none = new AudioConfig("deep", "base_first", 2, 1.0f, "none", false, false, 0);
+        for (UtteranceStep s : AudioQueueModels.buildSteps(track, none)) {
+            assertNotEquals("meaning", s.role);
+        }
 
-        AudioConfig on = new AudioConfig("deep", "base_first", 2, 1.0f, "none", false, false, true);
-        List<UtteranceStep> steps = AudioQueueModels.buildSteps(track, on);
-        UtteranceStep last = steps.get(steps.size() - 1);
-        assertEquals("meaning", last.role);
-        assertEquals("xin chào", last.text);
-        assertEquals("vi", last.lang);
+        // 2 reads, primary first: both meaning reads lead, then the target group.
+        AudioConfig twoFirst = new AudioConfig("deep", "base_first", 2, 1.0f, "none", false, false, 2);
+        List<String> firstRoles = new java.util.ArrayList<>();
+        for (UtteranceStep s : AudioQueueModels.buildSteps(track, twoFirst)) firstRoles.add(s.role);
+        assertEquals(
+            java.util.Arrays.asList("meaning", "meaning", "word", "repeat", "ex_base", "ex_target"),
+            firstRoles
+        );
+
+        // 2 reads, target first: the meaning group closes the pair; there is no
+        // extra target read after it.
+        AudioConfig twoTarget = new AudioConfig("deep", "target_first", 2, 1.0f, "none", false, false, 2);
+        List<String> targetRoles = new java.util.ArrayList<>();
+        for (UtteranceStep s : AudioQueueModels.buildSteps(track, twoTarget)) targetRoles.add(s.role);
+        assertEquals(
+            java.util.Arrays.asList("word", "repeat", "meaning", "meaning", "ex_target", "ex_base"),
+            targetRoles
+        );
+    }
+
+    @Test
+    public void configClamps_supportFiveTargetAndTwoPrimaryReads() {
+        assertEquals(5, AudioQueueModels.clampTargetRepeat(9));
+        assertEquals(5, new AudioConfig("deep", "base_first", 9, 1f, "none", false, false, 0).targetRepeat);
+        assertEquals(1, AudioQueueModels.clampTargetRepeat(0));
+        assertEquals(2, AudioQueueModels.clampPrimaryRepeat(9));
+        assertEquals(0, AudioQueueModels.clampPrimaryRepeat(-1));
     }
 
     @Test
@@ -233,9 +265,9 @@ public class DictTTSPluginUnitTest {
             )
         );
 
-        // Default (deep, base_first, targetRepeat=2): meaning -> word x2 -> ex_base -> ex_target x2
+        // Default (deep, base_first, targetRepeat=2): meaning -> word x2 -> ex_base -> ex_target
         List<UtteranceStep> deepDefault = AudioQueueModels.buildSteps(track, AudioConfig.defaults());
-        assertEquals(6, deepDefault.size());
+        assertEquals(5, deepDefault.size());
         assertEquals("meaning", deepDefault.get(0).role);
         assertEquals("vi", deepDefault.get(0).lang);
         assertEquals("word", deepDefault.get(1).role);
@@ -246,8 +278,6 @@ public class DictTTSPluginUnitTest {
         assertEquals("vi", deepDefault.get(3).lang);
         assertEquals("ex_target", deepDefault.get(4).role);
         assertEquals("en", deepDefault.get(4).lang);
-        assertEquals("ex_target", deepDefault.get(5).role);
-        assertEquals("en", deepDefault.get(5).lang);
 
         // Repeat passes of the target language are spoken slower (0.75x) so the
         // learner can absorb pronunciation; the first read keeps the config speed.
@@ -255,24 +285,26 @@ public class DictTTSPluginUnitTest {
         assertEquals("first target read keeps config speed", 0f, deepDefault.get(1).speed, 0f);
         assertEquals(AudioQueueModels.slowRepeatSpeed(1.0f), deepDefault.get(2).speed, 0f);
         assertEquals(0f, deepDefault.get(3).speed, 0f);
-        assertEquals("first example read keeps config speed", 0f, deepDefault.get(4).speed, 0f);
-        assertEquals(AudioQueueModels.slowRepeatSpeed(1.0f), deepDefault.get(5).speed, 0f);
+        assertEquals("single example read keeps config speed", 0f, deepDefault.get(4).speed, 0f);
 
         // A third pass is slower still (0.55x): normal -> 0.75x -> 0.55x.
         assertEquals(0.55f, AudioQueueModels.slowerRepeatSpeed(1.0f), 0f);
-        assertEquals(0.55f, AudioQueueModels.repeatSpeed(2, 1.0f), 0f);
+        assertEquals(0.55f, AudioQueueModels.readSpeed(2, 3, 1.0f), 0f);
+        assertEquals(0.75f, AudioQueueModels.readSpeed(2, 5, 1.0f), 0f);
+        assertEquals(0.55f, AudioQueueModels.readSpeed(4, 5, 1.0f), 0f);
+        assertEquals(0.75f, AudioQueueModels.readSpeed(1, 2, 1.0f), 0f);
 
-        // Deep preset with drills (2 bilingual drills * 3 steps = +6 -> 12 steps total)
+        // Deep preset with drills: word 3 + example 2 + 2 drills * 3 = 11 steps.
         List<UtteranceStep> deepDrills = AudioQueueModels.buildSteps(track, new AudioConfig("deep", 1.0f, "none", true, false));
-        assertEquals(12, deepDrills.size());
+        assertEquals(11, deepDrills.size());
         assertEquals("Excuse me, can you show me the way?", deepDrills.get(0).pairTarget);
         assertEquals("Xin lỗi, bạn có thể chỉ đường cho tôi được không?", deepDrills.get(0).pairBase);
-        assertEquals("drill_base", deepDrills.get(6).role);
-        assertEquals("💼 I will say excuse me first.", deepDrills.get(6).pairTarget);
-        assertEquals("Tôi sẽ nói xin lỗi trước.", deepDrills.get(6).pairBase);
+        assertEquals("drill_base", deepDrills.get(5).role);
+        assertEquals("💼 I will say excuse me first.", deepDrills.get(5).pairTarget);
+        assertEquals("Tôi sẽ nói xin lỗi trước.", deepDrills.get(5).pairBase);
+        assertEquals("drill_target", deepDrills.get(6).role);
         assertEquals("drill_target", deepDrills.get(7).role);
-        assertEquals("drill_target", deepDrills.get(8).role);
-        assertEquals("drill_target", deepDrills.get(11).role);
+        assertEquals("drill_target", deepDrills.get(10).role);
 
         // Quick preset default (base_first, targetRepeat=2): meaning -> word -> repeat
         List<UtteranceStep> quickDefault = AudioQueueModels.buildSteps(track, new AudioConfig("quick", 1.0f, "none", true, false));
@@ -291,14 +323,14 @@ public class DictTTSPluginUnitTest {
         assertEquals("meaning", quickSingle.get(0).role);
         assertEquals("word", quickSingle.get(1).role);
 
-        // Configurable setting: target_first + targetRepeat=2 (word -> recall -> meaning -> repeat)
+        // Configurable setting: target_first + targetRepeat=2 (word -> repeat -> meaning)
         List<UtteranceStep> targetFirst = AudioQueueModels.buildSteps(
             track, new AudioConfig("quick", "target_first", 2, 1.0f, "none", false, false)
         );
         assertEquals(3, targetFirst.size());
         assertEquals("word", targetFirst.get(0).role);
-        assertEquals("meaning", targetFirst.get(1).role);
-        assertEquals("repeat", targetFirst.get(2).role);
+        assertEquals("repeat", targetFirst.get(1).role);
+        assertEquals("meaning", targetFirst.get(2).role);
 
         // Target-only preset keeps only target-language items repeated 2x by default,
         // while visual pairTarget/pairBase stay bilingual for screen & notification display.
@@ -306,11 +338,11 @@ public class DictTTSPluginUnitTest {
         for (UtteranceStep s : targetOnly) {
             assertEquals("en", s.lang);
         }
-        assertEquals(8, targetOnly.size());
+        assertEquals(7, targetOnly.size());
         assertEquals("word", targetOnly.get(0).role);
         assertEquals("repeat", targetOnly.get(1).role);
         assertEquals("ex_target", targetOnly.get(2).role);
-        assertEquals("ex_target", targetOnly.get(3).role);
+        assertEquals("drill_target", targetOnly.get(3).role);
         assertEquals("Xin lỗi, bạn có thể chỉ đường cho tôi được không?", targetOnly.get(0).pairBase);
     }
 
@@ -333,6 +365,7 @@ public class DictTTSPluginUnitTest {
             "deep",
             "base_first",
             2,
+            1,
             1.0f,
             "none",
             false,
